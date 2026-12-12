@@ -4,7 +4,7 @@ import * as os from 'os';
 import { execFileSync, spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
-import { DECISIONS_API_URL, DEFAULT_EN_UI_LOCALE, DEFAULT_ICM_LOCALE, DEFAULT_LOCKED_VOICE_VERBATIM_STYLE, GEMINI_4_CARBON_MODEL, GEMINI_4_HYDROGEN_MODEL, GEMINI_4_NEON_MODEL, GEMINI_DECISION_MODEL, GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_URL, type IcmLocalePack, MAX_TTS_CHARS_PER_CALL, VOICES_API_URL, buildGoogleDecisionsRequestBody, buildInteractionInputSteps, buildJevDecisionsRequestBody, buildOpenAiDecisionsRequestBody, buildVoiceLockQaSpec, clampThinkingLevelForModel, computeVoiceLockFingerprint, condenseVoiceDesignPromptForRetry, createPromptedVoice, deleteStoredVoice, detectMediaMimeAndExtension, ensureWorkspaceLockedVoice, evaluateDecisions, evaluateVoiceLockQaAnswers, generateFlashTtsAudioInteraction, getPrebuiltStudioVoiceProfile, inferBcp47LanguageCode, isCustomVoiceId, isPrebuiltStudioVoiceName, loadDotEnvIfExists, loadStagePromptContract, loadWorkspaceLocale, mergeIcmLocalePack, normalizeDecisionAnswers, normalizeGemini4ModelId, parseWavMetadata, renderPromptTemplate, resampleWav16BitMono, resolveOksModelStack, resolveWorkspaceLocalePath, routeStageComputeWithDecision, saveWorkspaceLocale, selectGemini4TierModel, splitTtsTranscriptIntoSafeChunks, streamGemini4Interaction, supportsMidConversationSystemInput, sanitizeStyleForLockedVoice, wrapPcm16InWavHeader } from '../interactions/index.js';
+import { DECISIONS_API_URL, DEFAULT_EN_UI_LOCALE, DEFAULT_ICM_LOCALE, DEFAULT_LOCKED_VOICE_VERBATIM_STYLE, FLASH_TTS_TERMINAL_PAUSE_TAG, GEMINI_4_CARBON_MODEL, GEMINI_4_HYDROGEN_MODEL, GEMINI_4_NEON_MODEL, GEMINI_DECISION_MODEL, GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_URL, type IcmLocalePack, MAX_TTS_CHARS_PER_CALL, VOICES_API_URL, buildGoogleDecisionsRequestBody, buildInteractionInputSteps, buildJevDecisionsRequestBody, buildOpenAiDecisionsRequestBody, buildVoiceLockQaSpec, clampThinkingLevelForModel, computeVoiceLockFingerprint, condenseVoiceDesignPromptForRetry, createPromptedVoice, deleteStoredVoice, detectMediaMimeAndExtension, ensureFlashTtsTerminalPauseTag, ensureWorkspaceLockedVoice, evaluateDecisions, evaluateVoiceLockQaAnswers, generateFlashTtsAudioInteraction, getPrebuiltStudioVoiceProfile, inferBcp47LanguageCode, isCustomVoiceId, isPrebuiltStudioVoiceName, loadDotEnvIfExists, loadStagePromptContract, loadWorkspaceLocale, mergeIcmLocalePack, normalizeDecisionAnswers, normalizeGemini4ModelId, parseWavMetadata, renderPromptTemplate, resampleWav16BitMono, resolveOksModelStack, resolveWorkspaceLocalePath, routeStageComputeWithDecision, saveWorkspaceLocale, selectGemini4TierModel, splitTtsTranscriptIntoSafeChunks, streamGemini4Interaction, supportsMidConversationSystemInput, sanitizeStyleForLockedVoice, wrapPcm16InWavHeader } from '../interactions/index.js';
 import { type OkfAdjudicationItem, appendBundleLog, applyIntermissionAdjudications, cleanGroundingLinks, curateOkfSources, decodeHtmlEntities, enrichBareDomainSourceTitle, extractHtmlModifiedFromSnippet, extractHtmlTitleFromSnippet, extractIntermissionAdjudications, extractPdfModifiedFromLatin1, findTrailingRelatedConceptsHeadingIndex, formatSourceUrlMiddleEllipsis, generateSourceSlugId, getCanonicalSourceDedupeKeys, getOkfTrustTier, healOrphanOkfFootnotes, inferSourceMimeTypeFromUrl, injectBidirectionalBundleLinks, inspectReferenceExtractionIntegrity, inspectSourceDomainProvenance, isDynamicClockEchoLastModified, isInternalConceptLinkBullet, isLowSignalGroundingUrl, isMultiRecordArchiveUrl, isOkfBlank, isOkfStale, isOkfStatusCurrent, isPdfBlockedByBrowserCsp, mergeConceptDocuments, mergeStage1PublicGapAddendum, normalizeCanonicalSourceUrl, normalizeHttpMimeType, normalizeOkfActor, normalizeOkfSources, normalizeOkfTags, parseOkfDocument, parseOkfTimestampMs, parsePdfDateToIso, regenerateBundleIndexes, resolveRedirect, sanitizeDominantScriptBpeOutliers, serializeOkfDocument, shouldUpgradeSourceTitle, stripTrailingEmptyCitationSection, stripTrailingPortalViewChrome, syncRunToBundle, transliterateNordicAscii, truncateSlugAtWordBoundary, validateOkfBundle } from '../okf/index.js';
 import { OKF_VIZ_CSS, OKF_VIZ_JS, detectIcmDomainMode, detectIcmLanguage, generateBundleVisualization, walkBundleConcepts } from '../viz/index.js';
 import { A2UI_BASIC_CATALOG_ID, A2UI_ICM_CATALOG_ID, A2UI_PING_PONG_MAX_HEADER_SIZE, A2UI_STUDIO_CSS, A2UI_STUDIO_JS, type A2uiEnvelopeMessage, type A2uiUpdateComponentsMessage, type A2uiUpdateDataModelMessage, DEFAULT_MAX_ARTIFACT_AUDIO_BYTES, DEFAULT_TARGET_ARTIFACT_HTML_BYTES, cleanChecklistLabel, closeActiveA2uiPingPongListener, extractChecklistGroupsFromMarkdown, extractDiagramsFromMarkdown, generateA2uiSurface, hasAntigravityBrowserCapability, isAllowedA2uiMediaUrl, normalizeStage2ForA2ui, setJsonPointer, startA2uiPingPongListener, syncA2uiToArtifactDir, validateA2uiSurfaceMessages } from '../a2ui/index.js';
@@ -14941,6 +14941,99 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
           cliTailParenEn === 'Approved indoor play area reaches threshold, 437.6 square meters.',
         `P9.aa unwraps paragraph/utterance-final standalone parenthetical quantities to prevent TTS EOS clipping while preserving mid-sentence parentheticals and defining initialisms (nb=${JSON.stringify(srvTailParenNb)}, cliNb=${JSON.stringify(cliTailParenNb)}, de=${JSON.stringify(srvTailParenDe)}, en=${JSON.stringify(srvTailParenEn)}, cliEn=${JSON.stringify(cliTailParenEn)})`
       );
+
+      // Phase P9.ab: Gemini 3.8 Flash TTS terminal `<short pause>` EOS syllable-release guard
+      assert(
+        ensureFlashTtsTerminalPauseTag('') === '' &&
+          ensureFlashTtsTerminalPauseTag('   ') === '' &&
+          ensureFlashTtsTerminalPauseTag('Samarbeidsutvalget fastsetter barnehagens årsplan.') ===
+            `Samarbeidsutvalget fastsetter barnehagens årsplan. ${FLASH_TTS_TERMINAL_PAUSE_TAG}` &&
+          ensureFlashTtsTerminalPauseTag('Hold on. <short pause>') === 'Hold on. <short pause>' &&
+          ensureFlashTtsTerminalPauseTag('Wait here. <long pause>  ') === 'Wait here. <long pause>',
+        'P9.ab ensureFlashTtsTerminalPauseTag appends <short pause> idempotently without duplicating existing terminal pause tags'
+      );
+
+      {
+        const origFetch = globalThis.fetch;
+        const origKey = process.env.GEMINI_API_KEY;
+        process.env.GEMINI_API_KEY = 'test-p9ab-tts-key';
+        const capturedContentArrays: Array<Array<{ text: string }>> = [];
+        const stubWav = wrapPcm16InWavHeader(Buffer.alloc(2400, 0), 24000, 1);
+        globalThis.fetch = (async (_url: any, init?: any) => {
+          const body = JSON.parse(String(init?.body || '{}'));
+          const parts = Array.isArray(body?.input?.[0]?.content) ? body.input[0].content : [];
+          capturedContentArrays.push(parts.map((p: any) => ({ text: String(p?.text || '') })));
+          return new Response(
+            JSON.stringify({
+              id: 'int_p9ab_tts',
+              status: 'completed',
+              steps: [
+                {
+                  type: 'model_output',
+                  content: [
+                    {
+                      type: 'audio',
+                      mime_type: 'audio/wav',
+                      data: stubWav.toString('base64'),
+                    },
+                  ],
+                },
+              ],
+              usage: { total_input_tokens: 20, total_output_tokens: 40, total_tokens: 60 },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }) as typeof fetch;
+
+        try {
+          // 942-char two-sentence boundary turn (> 936 effective max without pause tag, <= 950 raw cap):
+          // must split cleanly into two chunks so every transmitted leaf stays <= MAX_TTS_CHARS_PER_CALL (950)
+          // and ends with ` <short pause>`.
+          const sentA = `${'A'.repeat(470)}.`;
+          const sentB = `${'B'.repeat(469)}.`;
+          const boundary942 = `${sentA} ${sentB}`;
+          await generateFlashTtsAudioInteraction({
+            transcriptText: boundary942,
+            voice: 'voice_locked_sulafat',
+            languageCode: 'nb-NO',
+            sampleRate: 24000,
+          });
+
+          // Prebuilt 2-speaker single-call dialogue: only final turn gets terminal `<short pause>` before EOS
+          await generateFlashTtsAudioInteraction({
+            turns: [
+              { speaker: 'Guide', voice: 'Sulafat', text: 'Opening context sentence.' },
+              { speaker: 'Specialist', voice: 'Charon', text: 'Closing statutory duty.' },
+            ],
+            speakers: [
+              { speaker: 'Guide', voice: 'Sulafat' },
+              { speaker: 'Specialist', voice: 'Charon' },
+            ],
+            languageCode: 'en-US',
+            sampleRate: 24000,
+          });
+
+          assert(
+            boundary942.length === 942 &&
+              capturedContentArrays.length === 3 &&
+              capturedContentArrays[0].length === 1 &&
+              capturedContentArrays[1].length === 1 &&
+              capturedContentArrays[0][0].text.endsWith(` ${FLASH_TTS_TERMINAL_PAUSE_TAG}`) &&
+              capturedContentArrays[1][0].text.endsWith(` ${FLASH_TTS_TERMINAL_PAUSE_TAG}`) &&
+              capturedContentArrays[0][0].text.length <= MAX_TTS_CHARS_PER_CALL &&
+              capturedContentArrays[1][0].text.length <= MAX_TTS_CHARS_PER_CALL &&
+              capturedContentArrays[2].length === 2 &&
+              capturedContentArrays[2][0].text === 'Opening context sentence.' &&
+              capturedContentArrays[2][1].text ===
+                `Closing statutory duty. ${FLASH_TTS_TERMINAL_PAUSE_TAG}`,
+            `P9.ab generateFlashTtsAudioInteraction appends terminal <short pause> EOS cushion across single-speaker leaf chunks and multi-speaker final turns while enforcing <= ${MAX_TTS_CHARS_PER_CALL} chars on 937..950-char boundary inputs`
+          );
+        } finally {
+          globalThis.fetch = origFetch;
+          if (origKey === undefined) delete process.env.GEMINI_API_KEY;
+          else process.env.GEMINI_API_KEY = origKey;
+        }
+      }
     }
   }
 

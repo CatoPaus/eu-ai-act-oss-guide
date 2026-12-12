@@ -780,6 +780,26 @@ export async function ensureWorkspaceLockedVoice(options: {
 export const MAX_TTS_CHARS_PER_CALL = 950;
 
 /**
+ * Gemini 3.8 TTS native inline pause control token (`speech-generation.md#pacing-and-pauses` & `#vocal-bursts`,
+ * officially used in English across all 250 supported speech languages). Appended at the transport boundary of
+ * each `/v1beta/interactions` `gemini-3.8-flash-tts` synthesis request so autoregressive end-of-stream (`EOS`)
+ * frame prediction completes 100% of the final word's release syllable before closing the stream, without
+ * altering `prompt_assembled.md` or external Open-TTS HTTP transcripts.
+ */
+export const FLASH_TTS_TERMINAL_PAUSE_TAG = '<short pause>';
+
+/**
+ * Appends ` <short pause>` to the end of a non-empty `gemini-3.8-flash-tts` leaf transcript unless it already
+ * ends with an explicit `<short pause>` or `<long pause>` inline control token.
+ */
+export function ensureFlashTtsTerminalPauseTag(text: string): string {
+  const trimmed = String(text || '').trim();
+  if (!trimmed) return '';
+  if (/<(?:short|long)\s+pause>\s*$/i.test(trimmed)) return trimmed;
+  return `${trimmed} ${FLASH_TTS_TERMINAL_PAUSE_TAG}`;
+}
+
+/**
  * Splits long TTS transcripts at natural paragraph (`\n\n`), Unicode UAX #29 (`Intl.Segmenter`) sentence,
  * or clause boundaries into chunks of at most `maxChars` characters without altering a single word of verified prose.
  */
@@ -963,6 +983,7 @@ export async function generateFlashTtsAudioInteraction(
     }
   }
 
+  const maxChunkTextChars = MAX_TTS_CHARS_PER_CALL - (FLASH_TTS_TERMINAL_PAUSE_TAG.length + 1);
   const hasMultiSpeakerCustomVoice =
     validTurns.length > 0 &&
     speakerMap.size >= 2 &&
@@ -970,13 +991,13 @@ export async function generateFlashTtsAudioInteraction(
   const hasOversizedMultiTurn =
     validTurns.length > 0 &&
     speakerMap.size >= 2 &&
-    (validTurns.some((t) => t.text.trim().length > MAX_TTS_CHARS_PER_CALL) ||
+    (validTurns.some((t) => t.text.trim().length > maxChunkTextChars) ||
       validTurns.reduce((sum, t) => sum + t.text.trim().length, 0) > MAX_TTS_CHARS_PER_CALL * 1.4);
 
   if (hasMultiSpeakerCustomVoice || hasOversizedMultiTurn) {
     const targetRate = options.sampleRate || 24000;
-    const sameSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.26) * 2, 0);
-    const switchSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.32) * 2, 0);
+    const sameSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.18) * 2, 0);
+    const switchSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.26) * 2, 0);
     const expandedSegments: Array<{ voice: string; text: string; style?: string }> = [];
 
     for (const turn of validTurns) {
@@ -986,7 +1007,7 @@ export async function generateFlashTtsAudioInteraction(
         resolvedVoice;
       const safeChunks = splitTtsTranscriptIntoSafeChunks(
         turn.text,
-        MAX_TTS_CHARS_PER_CALL,
+        maxChunkTextChars,
         resolvedLang
       );
       for (const ch of safeChunks) {
@@ -1058,9 +1079,9 @@ export async function generateFlashTtsAudioInteraction(
   let speechConfig: Record<string, any> | Array<Record<string, any>>;
 
   if (validTurns.length > 0 && speakerMap.size >= 2) {
-    contentParts = validTurns.map((t) => ({
+    contentParts = validTurns.map((t, idx) => ({
       type: 'text',
-      text: t.text.trim(),
+      text: idx === validTurns.length - 1 ? ensureFlashTtsTerminalPauseTag(t.text) : t.text.trim(),
       annotations: [
         {
           type: 'speech_metadata',
@@ -1083,13 +1104,15 @@ export async function generateFlashTtsAudioInteraction(
         : String(options.transcriptText || '').replace(/^\s*\[[^\]\r\n]{1,60}\]:\s*/gm, '')
     ).trim();
     const singleVoice = Array.from(speakerMap.values())[0] || resolvedVoice;
+    const hasExplicitPauseSuffix = /<(?:short|long)\s+pause>\s*$/i.test(singleText);
+    const effectiveSingleMax = hasExplicitPauseSuffix ? MAX_TTS_CHARS_PER_CALL : maxChunkTextChars;
 
-    if (singleText.length > MAX_TTS_CHARS_PER_CALL) {
+    if (singleText.length > effectiveSingleMax) {
       const targetRate = options.sampleRate || 24000;
-      const sameSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.26) * 2, 0);
+      const sameSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.18) * 2, 0);
       const safeChunks = splitTtsTranscriptIntoSafeChunks(
         singleText,
-        MAX_TTS_CHARS_PER_CALL,
+        maxChunkTextChars,
         resolvedLang
       );
       const pcmChunks: Buffer[] = [];
@@ -1150,7 +1173,7 @@ export async function generateFlashTtsAudioInteraction(
       : rawSingleStyle;
     const textPart: Record<string, any> = {
       type: 'text',
-      text: singleText,
+      text: ensureFlashTtsTerminalPauseTag(singleText),
     };
     if (singleStyle) {
       textPart.annotations = [
