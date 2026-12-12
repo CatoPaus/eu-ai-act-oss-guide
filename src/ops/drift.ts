@@ -69,8 +69,11 @@ function normalizeEtagValue(raw?: string | null): string | undefined {
 
 /**
  * Computes a deterministic SHA-256 digest over fetched source bytes.
- * Textual MIME payloads normalize `\r\n` -> `\n` and trailing whitespace so CDN/OS line-ending
- * variations do not produce false drift signals.
+ * Textual MIME payloads (including RFC 6839 `+json` / `+xml` structured-syntax media types) normalize
+ * `\r\n` -> `\n`, trailing whitespace, and volatile response-generation `timeStamp` attributes/fields
+ * mandated on root OGC `FeatureCollection` wrappers (`ISO 19142` WFS 2.0 §11.3.3.4 & `ISO 19168-1`
+ * OGC API - Features §7.14.2) so server wall-clock ticks and CDN/OS line-ending variations do not
+ * produce false drift signals while every `<wfs:member>` / `features[]` mutation is detected.
  */
 export function computeNormalizedSourceSha256(
   bytes: Uint8Array | Buffer,
@@ -80,17 +83,35 @@ export function computeNormalizedSourceSha256(
     .split(';')[0]
     .trim()
     .toLowerCase();
+  const isSvgImage = cleanMime === 'image/svg+xml';
   const isTextLike =
-    cleanMime.startsWith('text/') ||
-    cleanMime === 'application/json' ||
-    cleanMime === 'application/ld+json' ||
-    cleanMime === 'application/xml' ||
-    cleanMime === 'application/xhtml+xml';
+    !isSvgImage &&
+    (cleanMime.startsWith('text/') ||
+      cleanMime === 'application/json' ||
+      cleanMime === 'application/ld+json' ||
+      cleanMime === 'application/xml' ||
+      cleanMime === 'application/xhtml+xml' ||
+      cleanMime.endsWith('+json') ||
+      cleanMime.endsWith('+xml'));
   if (isTextLike) {
-    const normalizedText = Buffer.from(bytes)
+    let normalizedText = Buffer.from(bytes)
       .toString('utf-8')
       .replace(/\r\n/g, '\n')
       .trimEnd();
+    if (cleanMime.includes('xml') && /FeatureCollection\b/.test(normalizedText)) {
+      normalizedText = normalizedText.replace(
+        /(<(?:[\w.-]+:)?FeatureCollection\b[^>]*?)\s+timeStamp=(?:"[^"]*"|'[^']*')/g,
+        '$1'
+      );
+    } else if (
+      (cleanMime === 'application/json' || cleanMime.endsWith('+json')) &&
+      /"type"\s*:\s*"FeatureCollection"/.test(normalizedText)
+    ) {
+      normalizedText = normalizedText.replace(
+        /"timeStamp"\s*:\s*"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})"/g,
+        '"timeStamp":""'
+      );
+    }
     return crypto.createHash('sha256').update(normalizedText, 'utf-8').digest('hex');
   }
   return crypto.createHash('sha256').update(bytes).digest('hex');

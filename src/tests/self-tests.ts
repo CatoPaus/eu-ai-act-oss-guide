@@ -14865,6 +14865,82 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
           cliSlashEn.includes('50 dollars per kilogram'),
         `P9.z converts paired labeled-identifier slashes (<label> <id> / <label> <id>) into clean prosodic comma pauses across server and client while preserving fractions and unit rates (nb=${JSON.stringify(srvSlashNb)}, cliNb=${JSON.stringify(cliSlashNb)}, de=${JSON.stringify(srvSlashDe)}, en=${JSON.stringify(srvSlashEn)}, cliEn=${JSON.stringify(cliSlashEn)})`
       );
+
+      // Phase P9.aa — OGC WFS 2.0 (ISO 19142) / OGC API - Features (ISO 19168-1) volatile FeatureCollection
+      // `timeStamp` SHA-256 normalization + RFC 6839 `+xml`/`+json` text digesting & utterance-final parenthetical quantity unwrapping
+      const wfsSnap1 = Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8"?>\r\n<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-12T15:39:01Z" numberMatched="2" numberReturned="2">\r\n  <wfs:member><app:Bygning><app:bygningsnummer>22988441</app:bygningsnummer><app:bygningstype>612</app:bygningstype></app:Bygning></wfs:member>\r\n</wfs:FeatureCollection>\r\n',
+        'utf-8'
+      );
+      const wfsSnap2 = Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-12T18:55:44.912+01:00" numberMatched="2" numberReturned="2">\n  <wfs:member><app:Bygning><app:bygningsnummer>22988441</app:bygningsnummer><app:bygningstype>612</app:bygningstype></app:Bygning></wfs:member>\n</wfs:FeatureCollection>\n',
+        'utf-8'
+      );
+      const wfsMutated = Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-12T18:55:44.912+01:00" numberMatched="2" numberReturned="2">\n  <wfs:member><app:Bygning><app:bygningsnummer>22988441</app:bygningsnummer><app:bygningstype>613</app:bygningstype></app:Bygning></wfs:member>\n</wfs:FeatureCollection>\n',
+        'utf-8'
+      );
+      const geoJsonSnap1 = Buffer.from(
+        '{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"id":1}}],"numberReturned":1,"timeStamp":"2026-12-12T15:39:01Z"}',
+        'utf-8'
+      );
+      const geoJsonSnap2 = Buffer.from(
+        '{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"id":1}}],"numberReturned":1,"timeStamp":"2026-12-12T19:00:00.000Z"}',
+        'utf-8'
+      );
+      const geoJsonMutated = Buffer.from(
+        '{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"id":2}}],"numberReturned":1,"timeStamp":"2026-12-12T19:00:00.000Z"}',
+        'utf-8'
+      );
+      const shaWfsTextXml1 = computeNormalizedSourceSha256(wfsSnap1, 'text/xml; subtype=gml/3.2.1; charset=UTF-8');
+      const shaWfsGmlXml2 = computeNormalizedSourceSha256(wfsSnap2, 'application/gml+xml; version=3.2');
+      const shaWfsMutated = computeNormalizedSourceSha256(wfsMutated, 'application/gml+xml; version=3.2');
+      const shaGeo1 = computeNormalizedSourceSha256(geoJsonSnap1, 'application/geo+json');
+      const shaGeo2 = computeNormalizedSourceSha256(geoJsonSnap2, 'application/geo+json; charset=utf-8');
+      const shaGeoMutated = computeNormalizedSourceSha256(geoJsonMutated, 'application/geo+json');
+
+      assert(
+        shaWfsTextXml1 === shaWfsGmlXml2 &&
+          shaWfsTextXml1 !== shaWfsMutated &&
+          shaGeo1 === shaGeo2 &&
+          shaGeo1 !== shaGeoMutated,
+        `P9.aa computeNormalizedSourceSha256 normalizes RFC 6839 +xml/+json payloads and strips volatile OGC FeatureCollection response timeStamps while detecting feature mutations`
+      );
+
+      const srvTailParenNb = prepareTextForStudioTts(
+        'Bruk resultatene for å bevare trivselen (4.9) og styrke informasjonsflyten (4.1)[^src-a][^src-b].\nNeste punkt gjelder Samarbeidsutvalget (SU).',
+        p9xNbLocale
+      );
+      const cliTailParenNb = String(
+        p9xHooks.normalizeTextForTts(
+          'Bruk resultatene for å bevare trivselen (4.9) og styrke informasjonsflyten (4.1)[^src-a].',
+          p9xNbLocale
+        )
+      );
+      const srvTailParenDe = prepareTextForStudioTts(
+        'Rücklaufquote erreicht Zielwert (83.3 %).',
+        p9xDeLocale
+      );
+      const srvTailParenEn = prepareTextForStudioTts(
+        'Approved indoor play area reaches threshold (437.6 m²).',
+        'en-US'
+      );
+      const cliTailParenEn = String(
+        p9xHooks.normalizeTextForTts(
+          'Approved indoor play area reaches threshold (437.6 m²).',
+          'en-US'
+        )
+      );
+
+      assert(
+        srvTailParenNb.includes('bevare trivselen (4,9) og styrke informasjonsflyten, 4,1.') &&
+          srvTailParenNb.includes('Samarbeidsutvalget (SU).') &&
+          cliTailParenNb.includes('bevare trivselen (4,9) og styrke informasjonsflyten, 4,1.') &&
+          srvTailParenDe === 'Rücklaufquote erreicht Zielwert, 83,3 Prozent.' &&
+          srvTailParenEn === 'Approved indoor play area reaches threshold, 437.6 square meters.' &&
+          cliTailParenEn === 'Approved indoor play area reaches threshold, 437.6 square meters.',
+        `P9.aa unwraps paragraph/utterance-final standalone parenthetical quantities to prevent TTS EOS clipping while preserving mid-sentence parentheticals and defining initialisms (nb=${JSON.stringify(srvTailParenNb)}, cliNb=${JSON.stringify(cliTailParenNb)}, de=${JSON.stringify(srvTailParenDe)}, en=${JSON.stringify(srvTailParenEn)}, cliEn=${JSON.stringify(cliTailParenEn)})`
+      );
     }
   }
 

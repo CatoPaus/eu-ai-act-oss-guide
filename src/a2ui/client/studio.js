@@ -870,6 +870,14 @@
     });
     s = s.replace(/[₀₁₂₃₄₅₆₇₈₉ₓ]/g, function (d) { return subDigits[d] || d; });
     s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/g, function (d) { return supDigits[d] || d; });
+    s = s.replace(
+      /([^\r\n(])[ \t]*\(\s*([+-]?\d+(?:[.,]\d+)?(?:[ \t]*(?:%|°[CF]?|[\p{L}²³]+(?:\s+[\p{L}²³]+){0,2}))?)\s*\)([.!?])(?=[ \t]*(?:\r?\n|$))/gu,
+      function (_m, prevChar, qty, punct) {
+        return /[,:;–—-]/.test(prevChar)
+          ? prevChar + " " + String(qty).trim() + punct
+          : prevChar + ", " + String(qty).trim() + punct;
+      }
+    );
     return s.replace(/\s+/g, " ").trim();
   }
 
