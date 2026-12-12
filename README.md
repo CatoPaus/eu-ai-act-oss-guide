@@ -47,6 +47,17 @@ Because every run lives in plain Markdown and JSON files on disk (`workspace/run
 * **Zero-CDN A2UI Studio & OKF Graph Compiler (`src/a2ui/` & `src/viz/`):** Every Stage 1 and Stage 2 run automatically compiles declarative **A2UI v1.0** surface artifacts (`a2ui_surface.json` / `.jsonl`) and self-contained, offline-capable HTML apps (`a2ui.html` and `workspace/bundle/viz.html`) with built-in GFM Markdown, interactive SVG + Cytoscape knowledge graphs, 1-click source curation, and multi-run switching—at **`0` runtime npm dependencies**.
 * **Optional Bespoke UI in Phase 5:** Because the engine (`bin/oks.mjs` + `src/`) ships zero framework bloat, once your pipeline stages (`01_research`, `02_script`, `03_...`, `04_...`) and real verified artifacts exist on disk, you can keep the built-in A2UI Studio / headless CLI pipeline or have the **Co-Architect** (`GEMINI.md` & `.agents/skills/icm-co-architect/SKILL.md`) generate a bespoke domain web app tailored to your exact schema.
 
+### 5. Epistemic Chain of Custody & "Zero Silent Invention"
+Standard RAG and single-pass agent pipelines routinely fail in regulated or high-stakes domains through silent failure modes: missing client-rendered public-registry SPAs, averaging or silently picking one value when two official sources disagree, citing dead or spoofed URLs, hallucinating illegible text inside generated visuals, mutating numerals or clock times during neural TTS synthesis, and decaying silently when upstream statutes or registries change. Open Knowledge Studio enforces **Zero Silent Invention** across five independent, machine-auditable gates:
+
+1. **Pre-LLM Primary-Registry Hydration & SHA-256 Stamping (`bundle/references/*.md`):** Keyless statutory archives, legal-entity hierarchies, sectoral REST/OpenAPI feeds, `OGC WFS 2.0` / `OGC API - Features` cadastres, and LiDAR terrain/surface endpoints are queried directly over HTTP, validated against OpenAPI schemas, distilled into `type: Reference` OKF v0.3 files, and stamped with normalized `x-content-sha256` digests (`cli:drift -- --stamp`) *before* Stage 1 runs.
+2. **Algorithmic Provenance, Liveness & Supersession Auditing (`src/okf/` + `gemini-decision-1`):** Every Stage 1 factual claim binds to a live `HTTP 2xx` `sources[]` entry audited for DNS-to-publisher mismatches (`inspectSourceDomainProvenance`), `HTTP 404/410` link rot, HTTP/HTML/PDF/XMP `last_modified` timestamps, `CSP: object-src 'none'` inline-viewer blocks, and `gemini-decision-1` supersession scoring.
+3. **Explicit Conflict Quarantine & Mandatory Human-Signed Intermission (`x-adjudications`):** Rather than forcing artificial consensus when primary registries differ in measurement definition or effective date, Stage 1 isolates conflicts and unverified local items into structured Intermission Studio cards and **blocks Stage 2** until a human reviewer signs off (`cli:verify --by human:<id>` -> `status: stable`, `trust_tier: human-reviewed`).
+4. **Cross-Modal Schema, Visual & Semiotic Prosody Locks (Stages 2–4):** Stage 2 synthesizes strictly inside a web-sealed JSON Schema sandbox bound to `x-adjudications`; Stage 3 gates every `16:9` illustration through `gemini-decision-1` multimodal `noul` QA to reject embedded-text hallucinations; and Stage 4 deterministically compiles numbers, 24-hour clock intervals, locale decimal separators, ISO 2145 division designators, and paired identifiers (`prepareTextForStudioTts`) so neural TTS cannot alter facts in speech.
+5. **Post-Publication Cryptographic Drift & Staleness Evidence (`cli:drift`):** `x-content-sha256`, `x-etag`, `last_modified`, and `stale_after` validators detect upstream regulatory or registry mutations at zero LLM token cost.
+
+> **Epistemic Boundary:** No automated system can guarantee that an *official upstream primary record itself* reflects unpublished local ground truth on a given day (for example, an annual census snapshot vs. today's headcount, or an internal site log) or override an explicit human mis-adjudication at Intermission. What Open Knowledge Studio guarantees is **tamper-evident provenance and zero silent invention**: every number, visual cue, and spoken phrase traces to a verifiable primary URI, and any fact absent from the public record is explicitly quarantined as a local verification item rather than guessed.
+
 ---
 
 ## Using as an Upstream Base / Template Repository
@@ -219,7 +230,7 @@ GEMINI_API_KEY="your-gemini-api-key"
 
 ---
 
-## Running the ICM + OKF v0.3 + A2UI v1.0 Pipeline (`cli:status`, `cli:validate`, `cli:validate-icm`, `cli:inventory`, `cli:drift`, `cli:stage1`, `cli:ping-pong`, `cli:verify`, `cli:stage2`, `cli:viz`, `cli:a2ui`, `spec:check`, `cli`, `--dry-run`)
+## Running the ICM + OKF v0.3 + A2UI v1.0 Pipeline (`cli:status`, `cli:validate`, `cli:validate-icm`, `cli:inventory`, `cli:drift`, `cli:stage1`, `cli:resolve-gaps`, `cli:ping-pong`, `cli:verify`, `cli:stage2`, `cli:viz`, `cli:a2ui`, `spec:check`, `cli`, `--dry-run`)
 
 Because the ICM state lives in plain Markdown and JSON files on disk (`workspace/runs/<runId>/` and `workspace/bundle/`) and `bin/oks.mjs` + `src/` use pure cross-platform Node.js with zero external dependencies, you can run every stage standalone from any Windows, macOS, or Linux terminal, SSH session, Docker container, or cron job:
 
@@ -242,8 +253,10 @@ Because the ICM state lives in plain Markdown and JSON files on disk (`workspace
    npm run cli:stage1 -- "Cloud Native Architecture in 2026"
    ```
    *(Stops at the Human-in-the-Loop Intermission gate after writing `input/prompt_assembled.md`, `output/thinking_trace.md`, `output/research_summary.md` with OKF v0.3 frontmatter + `[^id]` footnotes, syncing to `workspace/bundle/`, and logging token + OKF telemetry to `meta.json`.)*
-4. **Curate sources & adjudicate conflicts at Intermission (`cli:verify` & `cli:ping-pong`):**
+4. **Curate sources, re-probe targeted gaps, & adjudicate conflicts at Intermission (`cli:resolve-gaps`, `cli:verify` & `cli:ping-pong`):**
    ```bash
+   # Optional targeted Turn-2 re-probe after syncing new references or hints (without re-running Stage 1):
+   # npm run cli:resolve-gaps -- <runId> --item item-1-hours --hint "Check updated municipal schedule"
    npm run cli:ping-pong -- <runId>
    npm run cli:verify -- <runId> --by human:reviewer
    # Optional <50ms zero-token citation curation & conflict/gap adjudication:
@@ -280,7 +293,7 @@ Because the ICM state lives in plain Markdown and JSON files on disk (`workspace
    *(Compares [`specification/UPSTREAM_LOCK.json`](./specification/UPSTREAM_LOCK.json) against `RinDig/Interpretable-Context-Methodology`, `open-knowledge-format/open-knowledge-format`, and `google/A2UI` so new protocol releases or upstream convention updates are detected deterministically.)*
 
 ### Multimodal Stage Expansion (`cli:stage3`, `cli:stage4`, `gemini-nano-banana-3`, `gemini-3.8-flash-tts`, Open-TTS & `gemini-api` CLI)
-`src/pipeline/` and `src/interactions/` ship with pre-wired Phase 4 multimodal runners (`runStage3Flow` / `npm run cli:stage3` with `visualQa: true` `gemini-decision-1` scribble gating, and single- or semantic dual-speaker `runStage4Flow` / `npm run cli:stage4` with `/v1beta/voices` persona locking + `ttsProvider: "http"` regional Open-TTS support), Layer 3 `workspace/_config/locale.json` prosody normalization (`prepareTextForStudioTts`), magic-byte binary MIME/extension detection (`detectMediaMimeAndExtension`), and automatic A2UI v1.0 media hydration (`overview_hero_image`, `ModuleCarousel` `16:9` figures, and `SpeechPlayer` studio `<audio>` controls — deduplicating lossless `24 kHz` PCM16 WAV `data:` URIs inside `window.A2UI_SURFACE_PAYLOAD.mediaUrisByRun` when syncing `a2ui_studio.html` for full native studio sound quality in single-file HTML playback while keeping `a2ui_surface.json` lightweight). Simply add `prompts/03_visuals.md` (`output.format: image`, `visualQa: true`) or `prompts/04_audio.md` (`output.format: audio`, using `voice` for single-speaker or `dialogueMode: "semantic"` + `primaryVoice`/`secondaryVoice` for dual-speaker studio narration) and run:
+`src/pipeline/` and `src/interactions/` ship with pre-wired Phase 4 multimodal runners (`runStage3Flow` / `npm run cli:stage3` with `visualQa: true` `gemini-decision-1` scribble gating, and single- or semantic dual-speaker `runStage4Flow` / `npm run cli:stage4` with `/v1beta/voices` persona locking + `ttsProvider: "http"` regional Open-TTS support), Layer 3 `workspace/_config/locale.json` prosody normalization (`prepareTextForStudioTts`), magic-byte binary MIME/extension detection (`detectMediaMimeAndExtension`), and automatic A2UI v1.0 media hydration (`overview_hero_image`, `ModuleCarousel` `16:9` figures, and `SpeechPlayer` studio `<audio>` controls — keeping lossless `1K` JPEG/PNG and `24 kHz` PCM16 WAV masters untouched on disk while non-destructively compacting inline media inside `a2ui_studio.html` to `< 15 MB` via `image/webp` + `audio/mpeg` when `ffmpeg` is on `PATH`, falling back transparently to raw JPEG/WAV inlining when absent, and keeping `a2ui_surface.json` lightweight). Simply add `prompts/03_visuals.md` (`output.format: image`, `visualQa: true`) or `prompts/04_audio.md` (`output.format: audio`, using `voice` for single-speaker or `dialogueMode: "semantic"` + `primaryVoice`/`secondaryVoice` for dual-speaker studio narration) and run:
 ```bash
 npm run cli:stage3 -- --dry-run <runId>
 npm run cli:stage3 -- <runId>
