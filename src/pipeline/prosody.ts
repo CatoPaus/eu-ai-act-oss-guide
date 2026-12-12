@@ -405,6 +405,17 @@ export function prepareTextForStudioTts(
           : `${acro} ${word}`
     );
 
+  // Convert slash separators between paired labeled identifiers (`<label> <id> / <label> <id>`, e.g. parcel, registry,
+  // or clause pairs) into a clean prosodic comma pause so neural TTS never verbalizes standalone `/` literally,
+  // while leaving fractions (`60/72`), ratios, URLs, and unit rates (`m/s`, `400 kr/mnd`) untouched.
+  const replacePairedIdentifierSlashes = (input: string): string =>
+    input.replace(
+      /([\p{L}][\p{L}.]*[ \t]+\d(?:[\p{L}\p{N}-]*[\p{L}\p{N}])?)[ \t]*\/[ \t]*(?=[\p{L}][\p{L}.]*[ \t]+\d)/gu,
+      '$1, '
+    );
+
+  s = replacePairedIdentifierSlashes(s);
+
   if (!prosody) {
     s = normalizeLocaleDecimalSeparators(s, targetTag, null);
     s = separateAcronymHyphenCompounds(s);

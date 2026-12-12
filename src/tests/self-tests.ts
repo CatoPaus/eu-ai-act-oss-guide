@@ -14810,6 +14810,61 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
           srvEn.includes('83.3 percent'),
         `P9.x/P9.y normalizes raw JSON/API dot-decimal quantities to comma-decimals in CLDR comma-decimal locales via Intl.NumberFormat while preserving multi-dot dates, dotted 24h times, CLDR dot-grouped thousands, Layer-3 ISO 2145 division/section designators, and standard/version identifiers (nb=${JSON.stringify(srvNb)}, nbLegacy=${JSON.stringify(srvNbLegacy)}, cliNb=${JSON.stringify(cliNb)}, de=${JSON.stringify(srvDe)}, fr=${JSON.stringify(srvFr)}, es=${JSON.stringify(srvEs)}, en=${JSON.stringify(srvEn)})`
       );
+
+      const srvSlashNb = prepareTextForStudioTts(
+        'Eiendommen gnr. 1 / bnr. 732 / fnr. 0 og gårdsnummer 1 / bruksnummer 732 har 60/72 svar og 400 kr/mnd.',
+        mergeIcmLocalePack({
+          ...p9xNbLocale,
+          prosody: {
+            ...p9xNbLocale.prosody!,
+            abbreviations: {
+              ...p9xNbLocale.prosody!.abbreviations,
+              'gnr.': 'gårdsnummer',
+              'bnr.': 'bruksnummer',
+              'fnr.': 'festenummer',
+            },
+          },
+        })
+      );
+      const cliSlashNb = String(
+        p9xHooks.normalizeTextForTts(
+          'Eiendommen gnr. 1 / bnr. 732 og gårdsnummer 1 / bruksnummer 732 har 60/72 svar.',
+          p9xNbLocale
+        )
+      );
+      const srvSlashDe = prepareTextForStudioTts(
+        'Parzelle Flur 4 / Flurstück 128 erreicht 60/72 Antworten.',
+        p9xDeLocale
+      );
+      const srvSlashEn = prepareTextForStudioTts(
+        'Parcel Lot 14A / Block 7B recorded 60/72 responses at $50/kg.',
+        'en-US'
+      );
+      const cliSlashEn = String(
+        p9xHooks.normalizeTextForTts(
+          'Parcel Lot 14A / Block 7B recorded 60/72 responses at $50/kg.',
+          'en-US'
+        )
+      );
+
+      assert(
+        srvSlashNb.includes('gårdsnummer 1, bruksnummer 732, festenummer 0') &&
+          srvSlashNb.includes('og gårdsnummer 1, bruksnummer 732') &&
+          srvSlashNb.includes('60/72') &&
+          srvSlashNb.includes('400 kr/mnd') &&
+          cliSlashNb.includes('gnr. 1, bnr. 732') &&
+          cliSlashNb.includes('gårdsnummer 1, bruksnummer 732') &&
+          cliSlashNb.includes('60/72') &&
+          srvSlashDe.includes('Flur 4, Flurstück 128') &&
+          srvSlashDe.includes('60/72') &&
+          srvSlashEn.includes('Lot 14A, Block 7B') &&
+          srvSlashEn.includes('60/72') &&
+          srvSlashEn.includes('$50/kg') &&
+          cliSlashEn.includes('Lot 14A, Block 7B') &&
+          cliSlashEn.includes('60/72') &&
+          cliSlashEn.includes('50 dollars per kilogram'),
+        `P9.z converts paired labeled-identifier slashes (<label> <id> / <label> <id>) into clean prosodic comma pauses across server and client while preserving fractions and unit rates (nb=${JSON.stringify(srvSlashNb)}, cliNb=${JSON.stringify(cliSlashNb)}, de=${JSON.stringify(srvSlashDe)}, en=${JSON.stringify(srvSlashEn)}, cliEn=${JSON.stringify(cliSlashEn)})`
+      );
     }
   }
 

@@ -599,7 +599,10 @@
 
   function normalizeTextForTts(text, localeOrLang) {
     const raw = String(text || "").replace(/^\x60\x60\x60[\s\S]*?^\x60\x60\x60\s*$/gm, " ");
-    let s = cleanClientChecklistLabel(raw);
+    let s = cleanClientChecklistLabel(raw).replace(
+      /([\p{L}][\p{L}.]*[ \t]+\d(?:[\p{L}\p{N}-]*[\p{L}\p{N}])?)[ \t]*\/[ \t]*(?=[\p{L}][\p{L}.]*[ \t]+\d)/gu,
+      "$1, "
+    );
 
     let targetTag = "";
     let explicitProsody = null;
