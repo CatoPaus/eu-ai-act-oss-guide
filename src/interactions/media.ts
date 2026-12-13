@@ -474,3 +474,35 @@ export function detectAbruptWavSpeechCutoff(wavBuffer: Buffer): WavSpeechTailAna
     abruptCutoff,
   };
 }
+
+/**
+ * Extracts the final `tailSeconds` (`4.5 s` default) of a 16-bit PCM RIFF/WAVE buffer as a
+ * standalone valid RIFF/WAVE clip (`< 0.1 ms`, zero dependencies). Returns `wavBuffer` unchanged
+ * when the input is non-PCM16 WAV or already shorter than `tailSeconds`.
+ */
+export function sliceWavTailSeconds(wavBuffer: Buffer, tailSeconds: number = 4.5): Buffer {
+  if (!(tailSeconds > 0)) return wavBuffer;
+  const meta = parseWavMetadata(wavBuffer);
+  if (
+    !meta.isWav ||
+    meta.audioFormat !== 1 ||
+    meta.bitsPerSample !== 16 ||
+    meta.sampleRate <= 0 ||
+    meta.channels <= 0
+  ) {
+    return wavBuffer;
+  }
+  const frameBytes = meta.channels * 2;
+  const totalFrames = Math.floor(meta.dataBytes / frameBytes);
+  const keepFrames = Math.round(meta.sampleRate * tailSeconds);
+  if (totalFrames <= 0 || keepFrames <= 0 || totalFrames <= keepFrames) {
+    return wavBuffer;
+  }
+  const startByte = meta.dataOffset + (totalFrames - keepFrames) * frameBytes;
+  const endByte = meta.dataOffset + totalFrames * frameBytes;
+  return wrapPcm16InWavHeader(
+    wavBuffer.subarray(startByte, endByte),
+    meta.sampleRate,
+    meta.channels
+  );
+}

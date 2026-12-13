@@ -407,13 +407,23 @@ export function prepareTextForStudioTts(
     );
 
   // Unwrap parenthesized 2..5 uppercase-letter jurisdiction codes before YYYY/NNNN statutory act serials
-  // (`Regulation (EU) 2024/1689` -> `Regulation EU 2024, 1689`, `Decision (CFSP) 2024/28` -> `Decision CFSP 2024, 28`)
-  // and separate uppercase catalog scheme prefixes (`CELEX:02024R1689-20260727` -> `CELEX 02024R1689, 2026-07-27`)
+  // (`Regulation (EU) 2024/1689` -> `Regulation EU 2024, 1689`, `Decision (CFSP) 2024/28` -> `Decision CFSP 2024, 28`),
+  // institutional act series with parenthesized years (`C(2025) 5045 final` -> `C 2025, 5045 final`, `COM(2025) 123` -> `COM 2025, 123`),
+  // parliamentary/docket hyphen-serial + slash-year codes (`E-002819/26` -> `E 002819, 26`, `A9-0188/2024` -> `A9 0188, 2024`),
+  // and uppercase catalog scheme prefixes (`CELEX:02024R1689-20260727` -> `CELEX 02024R1689, 2026-07-27`)
   // so neural TTS decoders never verbalize literal parentheses, slashes, colons, or dashes on legal act identifiers.
   const unwrapJurisdictionActSerials = (input: string): string =>
     input
       .replace(
         /\(([A-Z]{2,5})\)[ \t]+(19\d{2}|20\d{2})\/(\d{1,5})\b(?![/\p{L}\p{N}-])/gu,
+        '$1 $2, $3'
+      )
+      .replace(
+        /(?<![\p{L}\p{N}_-])([A-Z]{1,6})\((19\d{2}|20\d{2})\)[ \t]+(\d{1,6})\b(?![/\p{L}\p{N}-])/gu,
+        '$1 $2, $3'
+      )
+      .replace(
+        /(?<![:/\p{L}\p{N}_-])([A-Z]{1,5}\d?)-(\d{3,7})\/(19\d{2}|20\d{2}|\d{2})\b(?![/\p{L}\p{N}-])/gu,
         '$1 $2, $3'
       )
       .replace(
@@ -460,10 +470,11 @@ export function prepareTextForStudioTts(
   };
 
   // Unwrap statutory/regulatory sub-clauses attached directly to section digits or Roman numerals
-  // (`Article 51(1)(b)` -> `Article 51, 1 B`, `Article 53(1)(c)–(d)` -> `Article 53, 1 C to D`,
-  // `Article 50(3)–(5)` -> `Article 50, 3 to 5`, `36 CFR 2.10(b)(9)` -> `36 CFR 2.10, B 9`,
-  // `Annex III(4)` -> `Annex III, 4`, `Article 5(1)(ba) and (bb)` -> `Article 5, 1 B-A and B-B`)
-  // so TTS never speaks `"brackets"`, `"bracket"`, `"slash"`, or `"dash"` while preserving `f(x)`, `dB(A)`, and `401(k)`.
+  // (`Article 51(1)(b)` -> `Article 51 1 B`, `Article 53(1)(c)–(d)` -> `Article 53 1 C to D`,
+  // `Article 50(3)–(5)` -> `Article 50 3 to 5`, `36 CFR 2.10(b)(9)` -> `36 CFR 2.10 B 9`,
+  // `Annex III(4)` -> `Annex III 4`, `Article 5(1)(ba) and (bb)` -> `Article 5 1 B-A and B-B`)
+  // using space separation rather than a comma so TTS never speaks `"brackets"`, `"comma"`, or decimal `"point"`
+  // while preserving `f(x)`, `dB(A)`, and `401(k)`.
   const unwrapAttachedStatutorySubclauses = (input: string, rangeToWord?: string): string => {
     const joinRange = rangeToWord && rangeToWord.trim() ? ` ${rangeToWord.trim()} ` : '–';
     return input.replace(
@@ -516,7 +527,7 @@ export function prepareTextForStudioTts(
           coordJoiner && coordSub
             ? `${withRange}${coordJoiner}${formatStatutorySubclauseToken(coordSub)}`
             : withRange;
-        return `${base}, ${withCoord}`;
+        return `${base} ${withCoord}`;
       }
     );
   };
@@ -837,7 +848,9 @@ export function prepareTextForStudioTts(
         return full;
       }
     )
-    // Expand letter-suffixed parcel/unit en-dash ranges (`1a–1b`, `2A–2C`) and 1..3-digit numeric ranges
+    // Expand dotted ordinal day ranges before month/word tokens (`19.–30. juli` -> `19. til 30. juli`, `3.–7. Oktober` -> `3. bis 7. Oktober`),
+    // letter-suffixed parcel/unit en-dash ranges (`1a–1b`, `2A–2C`), and 1..3-digit numeric ranges
+    .replace(/\b(\d{1,2}\.)\s*[–—]\s*(\d{1,2}\.)(?=\s+\p{L})/gu, (_m, a: string, b: string) => `${a} ${p.to} ${b}`)
     .replace(/\b(\d{1,3}[A-Za-z])\s*[–—]\s*(\d{1,3}[A-Za-z])\b/g, (_m, a, b) => `${a} ${p.to} ${b}`)
     .replace(/\b(\d{1,3})\s*[–—]\s*(\d{1,3})\b/g, (_m, a, b) => `${a} ${p.to} ${b}`)
     .replace(

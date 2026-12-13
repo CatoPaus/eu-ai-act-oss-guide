@@ -15683,16 +15683,16 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
           }
 
           assert(
-            statutoryEn.includes('Regulation EU 2024, 1689 Article 53, 2,') &&
+            statutoryEn.includes('Regulation EU 2024, 1689 Article 53 2,') &&
               statutoryEn.includes('Decision CFSP 2024, 28,') &&
               statutoryEn.includes('Directive 2019, 790,') &&
-              statutoryEn.includes('Article 53, 1 D summary') &&
-              statutoryEn.includes('Article 51, 1 B,') &&
-              statutoryEn.includes('Article 53, 1 C to D,') &&
-              statutoryEn.includes('Article 50, 3 to 5,') &&
-              statutoryEn.includes('Article 5, 1 B-A and B-B,') &&
-              statutoryEn.includes('Annex III, 4,') &&
-              statutoryEn.includes('section 2.10, B 9,') &&
+              statutoryEn.includes('Article 53 1 D summary') &&
+              statutoryEn.includes('Article 51 1 B,') &&
+              statutoryEn.includes('Article 53 1 C to D,') &&
+              statutoryEn.includes('Article 50 3 to 5,') &&
+              statutoryEn.includes('Article 5 1 B-A and B-B,') &&
+              statutoryEn.includes('Annex III 4,') &&
+              statutoryEn.includes('section 2.10 B 9,') &&
               statutoryEn.includes('CELEX 02024R1689, 2026-07-27') &&
               statutoryEn.includes('2026 to 2027') &&
               statutoryEn.includes('f(x)') &&
@@ -15705,6 +15705,144 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
               driftReportP9af?.restricted === 0 &&
               driftReportP9af?.items.every((it) => it.dynamicLastModified === true),
             `P9.af normalizes statutory sub-clauses & act serials without corrupting f(x)/dB(A)/401(k) and enforces per-host drift concurrency + RFC 9111 Date-Age cache clock filtering (prosody=${JSON.stringify(statutoryEn)}, maxHost=${maxConcurrentSameHost}, retried429=${retried429Count}, drift=${JSON.stringify({ unchanged: driftReportP9af?.unchanged, modified: driftReportP9af?.modified, restricted: driftReportP9af?.restricted })})`
+          );
+
+          // Phase P9.ag: institutional act codes (C(2025) 5045 final, E-002819/26), space-separated Article N M,
+          // dotted ordinal day ranges (19.–30. juli -> 19. til 30. juli), sliceWavTailSeconds, and per-host drift spacing + AIA TLS classification
+          const { sliceWavTailSeconds } = await import('../interactions/media.js');
+          const full3sPcm = Buffer.alloc(24000 * 3 * 2, 0);
+          // Stamp recognizable last-1s sample marker (12345) while first 2s remain 0
+          for (let i = 24000 * 2; i < 24000 * 3; i++) {
+            full3sPcm.writeInt16LE(12345, i * 2);
+          }
+          const full3sWav = wrapPcm16InWavHeader(full3sPcm, 24000, 1);
+          const tail1sWav = sliceWavTailSeconds(full3sWav, 1.0);
+          const tail1sMeta = parseWavMetadata(tail1sWav);
+          const untouchedLongTail = sliceWavTailSeconds(full3sWav, 5.0);
+
+          const p9agEn = prepareTextForStudioTts(
+            'Under C(2025) 5045 final, COM(2025) 123, SWD(2024) 45, PQ E-002819/26, report A9-0188/2024, and Article 6(5) with Article 101(1), functions like f(x) stay intact.',
+            DEFAULT_ICM_LOCALE,
+            'en-US'
+          );
+          const p9agNo = prepareTextForStudioTts(
+            'Barnehagen holder feriestengt 19.–30. juli 2027 og 1.–5. mai.',
+            {
+              prosody: {
+                ...DEFAULT_ICM_LOCALE.prosody,
+                to: 'til',
+              },
+            },
+            'nb-NO'
+          );
+
+          const tmpP9agDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oks-p9ag-drift-'));
+          let p9agDriftReport;
+          let p9agMaxSameHost = 0;
+          let p9agActiveSameHost = 0;
+          const p9agHostTimestamps: number[] = [];
+          try {
+            const refsDir = path.join(tmpP9agDir, 'references');
+            fs.mkdirSync(refsDir, { recursive: true });
+            fs.writeFileSync(
+              path.join(refsDir, 'mixed-drift.md'),
+              [
+                '---',
+                'type: Reference',
+                'title: "Mixed Drift & TLS AIA Test"',
+                'status: stable',
+                'generated:',
+                '  by: "test-sync/1.0"',
+                '  at: "2026-12-13T12:00:00Z"',
+                'sources:',
+                '  - id: ec-1',
+                '    title: "EC Doc 1"',
+                '    resource: "https://digital-strategy.ec.europa.eu/en/doc-1"',
+                '  - id: ec-2',
+                '    title: "EC Doc 2"',
+                '    resource: "https://digital-strategy.ec.europa.eu/en/doc-2"',
+                '  - id: cdph-aia',
+                '    title: "CDPH Hantavirus Report"',
+                '    resource: "https://www.cdph.ca.gov/Programs/HantaRept.pdf"',
+                '  - id: expired-tls',
+                '    title: "Expired Cert Host"',
+                '    resource: "https://expired.invalid.example/doc.pdf"',
+                '---',
+                '# Mixed Drift',
+                'Body[^ec-1].',
+                '',
+                '[^ec-1]: EC Doc 1',
+                '',
+              ].join('\n'),
+              'utf-8'
+            );
+
+            p9agDriftReport = await checkOkfBundleDrift(tmpP9agDir, {
+              concurrency: 6,
+              minPerHostIntervalMs: 25,
+              fetchImpl: (async (reqUrl: RequestInfo | URL) => {
+                const u = String(reqUrl);
+                if (u.includes('cdph.ca.gov')) {
+                  const tlsErr: any = new TypeError('fetch failed');
+                  tlsErr.cause = Object.assign(
+                    new Error('unable to verify the first certificate'),
+                    { code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' }
+                  );
+                  throw tlsErr;
+                }
+                if (u.includes('expired.invalid.example')) {
+                  const expErr: any = new TypeError('fetch failed');
+                  expErr.cause = Object.assign(new Error('certificate has expired'), {
+                    code: 'CERT_HAS_EXPIRED',
+                  });
+                  throw expErr;
+                }
+                p9agHostTimestamps.push(Date.now());
+                p9agActiveSameHost++;
+                if (p9agActiveSameHost > p9agMaxSameHost) {
+                  p9agMaxSameHost = p9agActiveSameHost;
+                }
+                try {
+                  return new Response('ok', { status: 200 });
+                } finally {
+                  p9agActiveSameHost--;
+                }
+              }) as typeof fetch,
+            });
+          } finally {
+            fs.rmSync(tmpP9agDir, { recursive: true, force: true });
+          }
+
+          const cdphItem = p9agDriftReport?.items.find((i) => i.probeUrl.includes('cdph.ca.gov'));
+          const expiredItem = p9agDriftReport?.items.find((i) =>
+            i.probeUrl.includes('expired.invalid.example')
+          );
+          const hostGapMs =
+            p9agHostTimestamps.length >= 2
+              ? p9agHostTimestamps[1] - p9agHostTimestamps[0]
+              : 0;
+
+          assert(
+            tail1sMeta.isWav &&
+              Math.abs(tail1sMeta.durationSeconds - 1.0) < 0.01 &&
+              tail1sWav.readInt16LE(tail1sMeta.dataOffset) === 12345 &&
+              untouchedLongTail === full3sWav &&
+              p9agEn.includes('C 2025, 5045 final') &&
+              p9agEn.includes('COM 2025, 123') &&
+              p9agEn.includes('SWD 2024, 45') &&
+              p9agEn.includes('E 002819, 26') &&
+              p9agEn.includes('A9 0188, 2024') &&
+              p9agEn.includes('Article 6 5') &&
+              p9agEn.includes('Article 101 1') &&
+              !p9agEn.includes('Article 6, 5') &&
+              p9agEn.includes('f(x)') &&
+              p9agNo.includes('19. til 30. juli 2027') &&
+              p9agNo.includes('1. til 5. mai') &&
+              p9agMaxSameHost === 1 &&
+              hostGapMs >= 18 &&
+              cdphItem?.verdict === 'restricted' &&
+              expiredItem?.verdict === 'unreachable',
+            `P9.ag slices WAV tails cleanly, unwraps C(2025)/E-002819/26 & dotted ordinal ranges without comma-subclauses, paces 1/host drift checks, and classifies incomplete server AIA TLS chains as restricted without masking expired certs (en=${JSON.stringify(p9agEn)}, no=${JSON.stringify(p9agNo)}, maxHost=${p9agMaxSameHost}, gapMs=${hostGapMs}, cdph=${cdphItem?.verdict}, exp=${expiredItem?.verdict})`
           );
         }
       }

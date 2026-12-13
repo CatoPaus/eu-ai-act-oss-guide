@@ -37,6 +37,7 @@ export interface OkfSourceDriftItem {
 export interface OkfBundleDriftOptions {
   concurrency?: number;
   maxPerHostConcurrency?: number;
+  minPerHostIntervalMs?: number;
   timeoutMs?: number;
   strict?: boolean;
   failOnRestricted?: boolean;
@@ -174,12 +175,16 @@ export async function checkOkfBundleDrift(
   const concurrency = Math.max(1, Math.min(24, options?.concurrency ?? 6));
   const maxPerHostConcurrency = Math.max(
     1,
-    Math.min(concurrency, options?.maxPerHostConcurrency ?? Math.min(2, concurrency))
+    Math.min(concurrency, options?.maxPerHostConcurrency ?? 1)
   );
   const timeoutMs = Math.max(500, options?.timeoutMs ?? 6000);
   const maxBytes = Math.max(1024, options?.maxBytes ?? DEFAULT_DRIFT_MAX_BYTES);
   const fetchFn = options?.fetchImpl ?? globalThis.fetch;
   const hasCustomFetch = Boolean(options?.fetchImpl);
+  const minPerHostIntervalMs = Math.max(
+    0,
+    Math.min(2000, options?.minPerHostIntervalMs ?? (hasCustomFetch ? 0 : 150))
+  );
   const checkedAt = new Date().toISOString();
 
   const mdFiles: string[] = [];
@@ -351,7 +356,7 @@ export async function checkOkfBundleDrift(
             currentRes = await runFetch('GET');
           }
         }
-        if (currentRes.status === 429) {
+        for (let retry429 = 0; retry429 < 2 && currentRes.status === 429; retry429++) {
           if (methodUsed === 'GET' && currentRes.body) {
             try {
               await currentRes.body.cancel();
@@ -365,8 +370,8 @@ export async function checkOkfBundleDrift(
               ? Number(retryAfterRaw.trim())
               : Number.NaN;
           const rawBackoffMs = Number.isFinite(retryAfterSec)
-            ? Math.max(250, Math.min(2500, Math.round(retryAfterSec * 1000)))
-            : 750;
+            ? Math.max(300, Math.min(3000, Math.round(retryAfterSec * 1000)))
+            : 750 * (retry429 + 1);
           const backoffMs = hasCustomFetch ? Math.min(rawBackoffMs, 30) : rawBackoffMs;
           await new Promise((r) => setTimeout(r, backoffMs));
           currentRes = await runFetch(methodUsed);
@@ -523,6 +528,28 @@ export async function checkOkfBundleDrift(
         referencedBy: bucket.refs,
       };
     } catch (err: any) {
+      const causeCode = String(err?.cause?.code || err?.code || '').trim();
+      const causeMsg = String(err?.cause?.message || err?.message || err || '');
+      const isMissingIntermediateTlsChain =
+        causeCode === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+        causeCode === 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY' ||
+        causeCode === 'UNABLE_TO_GET_ISSUER_CERT' ||
+        /unable to verify the first certificate|unable to get local issuer certificate/i.test(
+          causeMsg
+        );
+      if (isMissingIntermediateTlsChain) {
+        return {
+          resource: bucket.representativeResource,
+          probeUrl: bucket.probeUrl,
+          verdict: 'restricted',
+          reason:
+            'TLS intermediate certificate omitted by origin server (browser AIA required; verify manually)',
+          ...(bucket.recordedLastModified ? { recordedLastModified: bucket.recordedLastModified } : {}),
+          ...(bucket.recordedEtag ? { recordedEtag: bucket.recordedEtag } : {}),
+          ...(bucket.recordedSha256 ? { recordedSha256: bucket.recordedSha256 } : {}),
+          referencedBy: bucket.refs,
+        };
+      }
       const errMsg =
         err?.name === 'AbortError'
           ? `timeout after ${timeoutMs}ms`
@@ -541,6 +568,7 @@ export async function checkOkfBundleDrift(
   };
 
   const inFlightByHost = new Map<string, number>();
+  const lastCompletedByHost = new Map<string, number>();
   const hostWaitQueues = new Map<string, Array<() => void>>();
   const getHostKey = (urlStr: string): string => {
     try {
@@ -551,17 +579,29 @@ export async function checkOkfBundleDrift(
   };
   const acquireHostSlot = async (hostKey: string): Promise<void> => {
     const active = inFlightByHost.get(hostKey) ?? 0;
-    if (active < maxPerHostConcurrency) {
+    if (active >= maxPerHostConcurrency) {
+      await new Promise<void>((resolve) => {
+        const q = hostWaitQueues.get(hostKey) ?? [];
+        q.push(resolve);
+        hostWaitQueues.set(hostKey, q);
+      });
+    } else {
       inFlightByHost.set(hostKey, active + 1);
-      return;
     }
-    await new Promise<void>((resolve) => {
-      const q = hostWaitQueues.get(hostKey) ?? [];
-      q.push(resolve);
-      hostWaitQueues.set(hostKey, q);
-    });
+    if (minPerHostIntervalMs > 0) {
+      const lastDone = lastCompletedByHost.get(hostKey);
+      if (lastDone !== undefined) {
+        const elapsed = Date.now() - lastDone;
+        if (elapsed < minPerHostIntervalMs) {
+          await new Promise((r) => setTimeout(r, minPerHostIntervalMs - elapsed));
+        }
+      }
+    }
   };
   const releaseHostSlot = (hostKey: string): void => {
+    if (minPerHostIntervalMs > 0) {
+      lastCompletedByHost.set(hostKey, Date.now());
+    }
     const q = hostWaitQueues.get(hostKey);
     if (q && q.length > 0) {
       const next = q.shift()!;
