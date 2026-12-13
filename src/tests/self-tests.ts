@@ -4,7 +4,7 @@ import * as os from 'os';
 import { execFileSync, spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
-import { DECISIONS_API_URL, DEFAULT_EN_UI_LOCALE, DEFAULT_ICM_LOCALE, DEFAULT_LOCKED_VOICE_VERBATIM_STYLE, FLASH_TTS_TERMINAL_PAUSE_TAG, GEMINI_4_CARBON_MODEL, GEMINI_4_HYDROGEN_MODEL, GEMINI_4_NEON_MODEL, GEMINI_DECISION_MODEL, GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_URL, type IcmLocalePack, MAX_TTS_CHARS_PER_CALL, VOICES_API_URL, buildGoogleDecisionsRequestBody, buildInteractionInputSteps, buildJevDecisionsRequestBody, buildOpenAiDecisionsRequestBody, buildVoiceLockQaSpec, clampThinkingLevelForModel, computeVoiceLockFingerprint, condenseVoiceDesignPromptForRetry, createPromptedVoice, deleteStoredVoice, detectMediaMimeAndExtension, ensureFlashTtsTerminalPauseTag, ensureWorkspaceLockedVoice, evaluateDecisions, evaluateVoiceLockQaAnswers, generateFlashTtsAudioInteraction, getPrebuiltStudioVoiceProfile, inferBcp47LanguageCode, isCustomVoiceId, isPrebuiltStudioVoiceName, loadDotEnvIfExists, loadStagePromptContract, loadWorkspaceLocale, mergeIcmLocalePack, normalizeDecisionAnswers, normalizeGemini4ModelId, parseWavMetadata, renderPromptTemplate, resampleWav16BitMono, resolveOksModelStack, resolveWorkspaceLocalePath, routeStageComputeWithDecision, saveWorkspaceLocale, selectGemini4TierModel, splitTtsTranscriptIntoSafeChunks, streamGemini4Interaction, supportsMidConversationSystemInput, sanitizeStyleForLockedVoice, wrapPcm16InWavHeader } from '../interactions/index.js';
+import { DECISIONS_API_URL, DEFAULT_EN_UI_LOCALE, DEFAULT_ICM_LOCALE, DEFAULT_LOCKED_VOICE_VERBATIM_STYLE, FLASH_TTS_TERMINAL_PAUSE_TAG, GEMINI_4_CARBON_MODEL, GEMINI_4_HYDROGEN_MODEL, GEMINI_4_NEON_MODEL, GEMINI_DECISION_MODEL, GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_URL, type IcmLocalePack, MAX_TTS_CHARS_PER_CALL, VOICES_API_URL, buildGoogleDecisionsRequestBody, buildInteractionInputSteps, buildJevDecisionsRequestBody, buildOpenAiDecisionsRequestBody, buildVoiceLockQaSpec, clampThinkingLevelForModel, computeVoiceLockFingerprint, condenseVoiceDesignPromptForRetry, createPromptedVoice, deleteStoredVoice, detectMediaMimeAndExtension, ensureFlashTtsTerminalPauseTag, ensureWorkspaceLockedVoice, evaluateDecisions, evaluateVoiceLockQaAnswers, generateFlashTtsAudioInteraction, getPrebuiltStudioVoiceProfile, inferBcp47LanguageCode, isCustomVoiceId, isPrebuiltStudioVoiceName, loadDotEnvIfExists, loadStagePromptContract, loadWorkspaceLocale, mergeIcmLocalePack, normalizeDecisionAnswers, normalizeGemini4ModelId, parseWavMetadata, renderPromptTemplate, resampleWav16BitMono, resolveOksModelStack, resolveWorkspaceLocalePath, routeStageComputeWithDecision, saveWorkspaceLocale, selectGemini4TierModel, splitTtsTranscriptIntoSafeChunks, streamGemini4Interaction, supportsMidConversationSystemInput, sanitizeStyleForLockedVoice, unwrapUtteranceFinalParenthetical, wrapPcm16InWavHeader } from '../interactions/index.js';
 import { type OkfAdjudicationItem, appendBundleLog, applyIntermissionAdjudications, cleanGroundingLinks, curateOkfSources, decodeHtmlEntities, enrichBareDomainSourceTitle, extractHtmlModifiedFromSnippet, extractHtmlTitleFromSnippet, extractIntermissionAdjudications, extractPdfModifiedFromLatin1, findTrailingRelatedConceptsHeadingIndex, formatSourceUrlMiddleEllipsis, generateSourceSlugId, getCanonicalSourceDedupeKeys, getOkfTrustTier, healOrphanOkfFootnotes, inferSourceMimeTypeFromUrl, injectBidirectionalBundleLinks, inspectReferenceExtractionIntegrity, inspectSourceDomainProvenance, isDynamicClockEchoLastModified, isInternalConceptLinkBullet, isLowSignalGroundingUrl, isMultiRecordArchiveUrl, isOkfBlank, isOkfStale, isOkfStatusCurrent, isPdfBlockedByBrowserCsp, mergeConceptDocuments, mergeStage1PublicGapAddendum, normalizeCanonicalSourceUrl, normalizeHttpMimeType, normalizeOkfActor, normalizeOkfSources, normalizeOkfTags, parseOkfDocument, parseOkfTimestampMs, parsePdfDateToIso, regenerateBundleIndexes, resolveRedirect, sanitizeDominantScriptBpeOutliers, serializeOkfDocument, shouldUpgradeSourceTitle, stripTrailingEmptyCitationSection, stripTrailingPortalViewChrome, syncRunToBundle, transliterateNordicAscii, truncateSlugAtWordBoundary, validateOkfBundle } from '../okf/index.js';
 import { OKF_VIZ_CSS, OKF_VIZ_JS, detectIcmDomainMode, detectIcmLanguage, generateBundleVisualization, walkBundleConcepts } from '../viz/index.js';
 import { A2UI_BASIC_CATALOG_ID, A2UI_ICM_CATALOG_ID, A2UI_PING_PONG_MAX_HEADER_SIZE, A2UI_STUDIO_CSS, A2UI_STUDIO_JS, type A2uiEnvelopeMessage, type A2uiUpdateComponentsMessage, type A2uiUpdateDataModelMessage, DEFAULT_MAX_ARTIFACT_AUDIO_BYTES, DEFAULT_TARGET_ARTIFACT_HTML_BYTES, cleanChecklistLabel, closeActiveA2uiPingPongListener, extractChecklistGroupsFromMarkdown, extractDiagramsFromMarkdown, generateA2uiSurface, hasAntigravityBrowserCapability, isAllowedA2uiMediaUrl, normalizeStage2ForA2ui, setJsonPointer, startA2uiPingPongListener, syncA2uiToArtifactDir, validateA2uiSurfaceMessages } from '../a2ui/index.js';
@@ -14798,7 +14798,7 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
           srvDe.includes('Quote 83,3 Prozent') &&
           srvDe.includes('Wert von 4,9') &&
           srvDe.includes('Tabelle 2.1') &&
-          srvDe.includes('(zum Beispiel 3,5)') &&
+          srvDe.includes(', zum Beispiel 3,5.') &&
           srvFr.includes('83,3 pour cent') &&
           srvFr.includes('4,9 sur 5') &&
           srvFr.includes("l'article 4.2 et le chapitre 3.1") &&
@@ -15034,6 +15034,76 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
           else process.env.GEMINI_API_KEY = origKey;
         }
       }
+
+      // Phase P9.ac: Language-neutral utterance-final parenthetical citation & qualifier unwrap
+      // (covering spelled-out word-only statutory citations like `(paragraf to a).`, raw `(§ 2a).`,
+      // standard codes `(NFPA 72).`, and abbreviation-dot endings `(incl. VAT.).`, while preserving
+      // single-token defining initialisms `(SU).`/`(S-U).`/`(CO2).`, word-attached morphology `foresatt(e).`,
+      // and standalone parenthetical sentences)
+      const p9acNbCardinals = mergeIcmLocalePack({
+        ...p9xNbLocale,
+        prosody: {
+          ...p9xNbLocale.prosody!,
+          cardinals: {
+            '0': 'null',
+            '1': 'én',
+            '2': 'to',
+            '3': 'tre',
+          },
+        },
+      });
+      const srvP9acSpelledNb = prepareTextForStudioTts(
+        'Samarbeide med skolen ved overgang til skole (paragraf to a).\nGjelder foresatt(e).\nSamarbeidsutvalget (SU).\nUtslipp av karbondioksid (CO2).\nFristen er 1. juli. (Se vedtekter).',
+        p9acNbCardinals
+      );
+      const srvP9acSymbolNb = prepareTextForStudioTts(
+        'Samarbeide med skolen ved overgang til skole (§ 2a).',
+        p9acNbCardinals
+      );
+      const cliP9acNb = String(
+        p9xHooks.normalizeTextForTts(
+          'Samarbeide med skolen ved overgang til skole (paragraf to a).',
+          p9acNbCardinals
+        )
+      );
+      const srvP9acEn = prepareTextForStudioTts(
+        'Alarm inspection under fire code (NFPA 72).\nTotal fee includes tax (incl. VAT.).\nOccupational Safety and Health Administration (OSHA).\nCompute f(x).',
+        'en-US'
+      );
+      const cliP9acEn = String(
+        p9xHooks.normalizeTextForTts(
+          'Alarm inspection under fire code (NFPA 72).',
+          'en-US'
+        )
+      );
+      const srvP9acFr = prepareTextForStudioTts(
+        "Obligation conforme au code (article 4.2).",
+        p9xFrLocale
+      );
+
+      assert(
+        srvP9acSpelledNb.includes('ved overgang til skole, paragraf to a.') &&
+          srvP9acSpelledNb.includes('Gjelder foresatt(e).') &&
+          srvP9acSpelledNb.includes('Samarbeidsutvalget (SU).') &&
+          srvP9acSpelledNb.includes('karbondioksid (CO2).') &&
+          srvP9acSpelledNb.includes('Fristen er 1. juli. (Se vedtekter).') &&
+          srvP9acSymbolNb === 'Samarbeide med skolen ved overgang til skole, paragraf to a.' &&
+          cliP9acNb === 'Samarbeide med skolen ved overgang til skole, paragraf to a.' &&
+          srvP9acEn.includes('under fire code, NFPA 72.') &&
+          srvP9acEn.includes('includes tax, incl. VAT.') &&
+          !srvP9acEn.includes('VAT..') &&
+          srvP9acEn.includes('Administration (OSHA).') &&
+          srvP9acEn.includes('Compute f(x).') &&
+          cliP9acEn === 'Alarm inspection under fire code, NFPA 72.' &&
+          srvP9acFr === 'Obligation conforme au code, article 4.2.' &&
+          unwrapUtteranceFinalParenthetical('Samarbeidsutvalget (S-U).') === 'Samarbeidsutvalget (S-U).' &&
+          ensureFlashTtsTerminalPauseTag('Barns rett til medvirkning (paragraf tre).') ===
+            `Barns rett til medvirkning, paragraf tre. ${FLASH_TTS_TERMINAL_PAUSE_TAG}` &&
+          ensureFlashTtsTerminalPauseTag(
+            `Barns rett til medvirkning (paragraf tre). ${FLASH_TTS_TERMINAL_PAUSE_TAG}`
+          ) === `Barns rett til medvirkning, paragraf tre. ${FLASH_TTS_TERMINAL_PAUSE_TAG}`,
+        `P9.ac unwraps word-only and mixed utterance-final parenthetical citations/qualifiers across prepareTextForStudioTts, normalizeTextForTts, and ensureFlashTtsTerminalPauseTag while preserving defining initialisms, word-attached morphology, and standalone parenthetical sentences (nb=${JSON.stringify(srvP9acSpelledNb)}, sym=${JSON.stringify(srvP9acSymbolNb)}, en=${JSON.stringify(srvP9acEn)}, fr=${JSON.stringify(srvP9acFr)})`
+      );
     }
   }
 

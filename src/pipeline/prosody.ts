@@ -9,6 +9,7 @@ import {
   inferBcp47LanguageCode,
   loadWorkspaceLocale,
   mergeIcmLocalePack,
+  unwrapUtteranceFinalParenthetical,
 } from '../interactions/index.js';
 import { sanitizeSpokenScript } from './stages-text.js';
 
@@ -414,24 +415,12 @@ export function prepareTextForStudioTts(
       '$1, '
     );
 
-  // Unwrap paragraph/utterance-final parenthetical standalone quantities (`"...flow (4,1)."` -> `"...flow, 4,1."`)
-  // so neural TTS end-of-stream framing never clips the trailing digit inside a closing `).` drop-off token,
-  // while leaving mid-sentence parentheticals, prose asides (`(e.g. 3.5).`), and defining initialisms (`(SU)`) intact.
-  const unwrapUtteranceFinalParentheticalQuantity = (input: string): string =>
-    input.replace(
-      /([^\r\n(])[ \t]*\(\s*([+-]?\d+(?:[.,]\d+)?(?:[ \t]*(?:%|°[CF]?|[\p{L}²³]+(?:\s+[\p{L}²³]+){0,2}))?)\s*\)([.!?])(?=[ \t]*(?:\r?\n|$))/gu,
-      (_m, prevChar: string, qty: string, punct: string) =>
-        /[,:;–—-]/.test(prevChar)
-          ? `${prevChar} ${qty.trim()}${punct}`
-          : `${prevChar}, ${qty.trim()}${punct}`
-    );
-
   s = replacePairedIdentifierSlashes(s);
 
   if (!prosody) {
     s = normalizeLocaleDecimalSeparators(s, targetTag, null);
     s = separateAcronymHyphenCompounds(s);
-    s = unwrapUtteranceFinalParentheticalQuantity(s);
+    s = unwrapUtteranceFinalParenthetical(s);
     return s
       .replace(/[ \t]{2,}/g, ' ')
       .replace(/[ \t]*\r?\n[ \t]*/g, '\n')
@@ -875,7 +864,7 @@ export function prepareTextForStudioTts(
       (_m, n) => `${n} ${n === '1' ? p.meter : p.meters}`
     );
 
-  s = unwrapUtteranceFinalParentheticalQuantity(s);
+  s = unwrapUtteranceFinalParenthetical(s);
 
   // Compile-time W3C SSML 1.1 `say-as="digits"` verbalization for standalone unspaced 7..15-digit
   // registry, organization, account, or serial identifiers (excluding round `0000`+ quantities,

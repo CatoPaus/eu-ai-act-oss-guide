@@ -788,15 +788,57 @@ export const MAX_TTS_CHARS_PER_CALL = 950;
  */
 export const FLASH_TTS_TERMINAL_PAUSE_TAG = '<short pause>';
 
+const DEFINING_INITIALISM_RE =
+  /^(?:(?=.*\p{Lu})[\p{Lu}]{2,10}(?:&\p{Lu}{1,6})?|\p{Lu}(?:-\p{Lu}){1,9}|\p{Lu}{1,6}[\d₀-₉]{1,2})$/u;
+
 /**
- * Appends ` <short pause>` to the end of a non-empty `gemini-3.8-flash-tts` leaf transcript unless it already
- * ends with an explicit `<short pause>` or `<long pause>` inline control token.
+ * Unwraps clause-attached paragraph/utterance-final short parenthetical citations, quantities,
+ * ranges, and qualifiers (`"...ved overgang til skole (paragraf to a)."` -> `"...ved overgang til skole, paragraf to a."`,
+ * `"...flow (4,1)."` -> `"...flow, 4,1."`) across all scripts so neural TTS decoders never mistake
+ * trailing parentheticals for non-spoken acting/stage directions or clip tokens inside closing `).`,
+ * while preserving mid-paragraph parentheticals, single-token defining initialisms (`(SU)`, `(S-U)`, `(OSHA)`, `(CO2)`),
+ * word-attached optional morphology/notation (`ansatt(e).`, `dB(A).`, `f(x).`), and standalone parenthetical sentences.
+ */
+export function unwrapUtteranceFinalParenthetical(input: string): string {
+  return String(input || '').replace(
+    /([^\s([{.!?\r\n])([ \t]*)\(\s*([^()\r\n]{1,64}?)\s*\)([.!?])(?=[ \t]*(?:\r?\n|$))/gu,
+    (
+      full,
+      prevChar: string,
+      wsBefore: string,
+      innerRaw: string,
+      punct: string,
+      offset: number,
+      fullStr: string
+    ) => {
+      const isPunctLead = /[,:;–—-]/.test(prevChar);
+      if (!wsBefore && !isPunctLead) return full;
+      if (/[.!?]["'”’»)\]]*$/.test(String(fullStr).slice(0, Number(offset) + 1))) return full;
+      const inner = innerRaw.trim();
+      if (!/[\p{L}\p{N}]/u.test(inner) || /[!?]$/.test(inner)) return full;
+      if (DEFINING_INITIALISM_RE.test(inner)) return full;
+      const finalPunct = punct === '.' && inner.endsWith('.') ? '' : punct;
+      return isPunctLead ? `${prevChar} ${inner}${finalPunct}` : `${prevChar}, ${inner}${finalPunct}`;
+    }
+  );
+}
+
+/**
+ * Appends ` <short pause>` to the end of a non-empty `gemini-3.8-flash-tts` leaf transcript (unwrapping
+ * any newly chunk-final clause-attached parenthetical citation/quantity first) unless it already ends
+ * with an explicit `<short pause>` or `<long pause>` inline control token.
  */
 export function ensureFlashTtsTerminalPauseTag(text: string): string {
   const trimmed = String(text || '').trim();
   if (!trimmed) return '';
-  if (/<(?:short|long)\s+pause>\s*$/i.test(trimmed)) return trimmed;
-  return `${trimmed} ${FLASH_TTS_TERMINAL_PAUSE_TAG}`;
+  const pauseSuffixMatch = trimmed.match(/\s*(<(?:short|long)\s+pause>)\s*$/i);
+  if (pauseSuffixMatch) {
+    const body = unwrapUtteranceFinalParenthetical(
+      trimmed.slice(0, trimmed.length - pauseSuffixMatch[0].length).trim()
+    );
+    return body ? `${body} ${pauseSuffixMatch[1]}` : pauseSuffixMatch[1];
+  }
+  return `${unwrapUtteranceFinalParenthetical(trimmed)} ${FLASH_TTS_TERMINAL_PAUSE_TAG}`;
 }
 
 /**

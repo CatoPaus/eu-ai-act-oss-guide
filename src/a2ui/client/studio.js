@@ -870,12 +870,22 @@
     });
     s = s.replace(/[₀₁₂₃₄₅₆₇₈₉ₓ]/g, function (d) { return subDigits[d] || d; });
     s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/g, function (d) { return supDigits[d] || d; });
+    const definingInitRe =
+      /^(?:(?=.*\p{Lu})[\p{Lu}]{2,10}(?:&\p{Lu}{1,6})?|\p{Lu}(?:-\p{Lu}){1,9}|\p{Lu}{1,6}[\d₀-₉]{1,2})$/u;
     s = s.replace(
-      /([^\r\n(])[ \t]*\(\s*([+-]?\d+(?:[.,]\d+)?(?:[ \t]*(?:%|°[CF]?|[\p{L}²³]+(?:\s+[\p{L}²³]+){0,2}))?)\s*\)([.!?])(?=[ \t]*(?:\r?\n|$))/gu,
-      function (_m, prevChar, qty, punct) {
-        return /[,:;–—-]/.test(prevChar)
-          ? prevChar + " " + String(qty).trim() + punct
-          : prevChar + ", " + String(qty).trim() + punct;
+      /([^\s([{.!?\r\n])([ \t]*)\(\s*([^()\r\n]{1,64}?)\s*\)([.!?])(?=[ \t]*(?:\r?\n|$))/gu,
+      function (full, prevChar, wsBefore, innerRaw, punct, offset, fullStr) {
+        const isPunctLead = /[,:;–—-]/.test(prevChar);
+        if (!wsBefore && !isPunctLead) return full;
+        if (/[.!?]["'”’»)\]]*$/.test(String(fullStr).slice(0, Number(offset) + 1))) return full;
+        const inner = String(innerRaw || "").trim();
+        if (!/[\p{L}\p{N}]/u.test(inner) || /[!?]$/.test(inner) || definingInitRe.test(inner)) {
+          return full;
+        }
+        const finalPunct = punct === "." && inner.slice(-1) === "." ? "" : punct;
+        return isPunctLead
+          ? prevChar + " " + inner + finalPunct
+          : prevChar + ", " + inner + finalPunct;
       }
     );
     return s.replace(/\s+/g, " ").trim();
