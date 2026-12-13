@@ -229,11 +229,13 @@ export interface IcmProsodyLocale {
   dollarSingular: string;
   dollarPlural: string;
   per: string;
+  numberSign?: string;
   atSign?: string;
   dot?: string;
   divisions?: string[];
   cardinals?: Record<string, string>;
   cardinalTensJoiner?: string;
+  cardinalHundredJoiner?: string;
   cardinalUnitBeforeTen?: boolean;
   cardinalsInflect?: boolean;
   cardinalOneInvariant?: boolean;
@@ -481,6 +483,7 @@ export const DEFAULT_ICM_PROSODY_LOCALE: IcmProsodyLocale = {
   dollarSingular: 'dollar',
   dollarPlural: 'dollars',
   per: 'per',
+  numberSign: 'number',
   atSign: 'at',
   dot: 'dot',
   cardinals: {},
@@ -731,6 +734,9 @@ export function mergeIcmLocalePack(
     ...(typeof rawProsody.cardinalTensJoiner === 'string'
       ? { cardinalTensJoiner: rawProsody.cardinalTensJoiner }
       : {}),
+    ...(typeof rawProsody.cardinalHundredJoiner === 'string'
+      ? { cardinalHundredJoiner: rawProsody.cardinalHundredJoiner }
+      : {}),
     ...(typeof rawProsody.cardinalUnitBeforeTen === 'boolean'
       ? { cardinalUnitBeforeTen: rawProsody.cardinalUnitBeforeTen }
       : {}),
@@ -774,6 +780,7 @@ export function mergeIcmLocalePack(
     if (
       k === 'cardinals' ||
       k === 'cardinalTensJoiner' ||
+      k === 'cardinalHundredJoiner' ||
       k === 'cardinalUnitBeforeTen' ||
       k === 'cardinalsInflect' ||
       k === 'cardinalOneInvariant' ||
@@ -792,6 +799,16 @@ export function mergeIcmLocalePack(
   }
 
   if (isNonEnglishPack) {
+    if (
+      !(
+        typeof rawProsody.numberSign === 'string' &&
+        rawProsody.numberSign.trim() &&
+        rawProsody.numberSign.trim().toLowerCase() !==
+          String(DEFAULT_ICM_PROSODY_LOCALE.numberSign || 'number').toLowerCase()
+      )
+    ) {
+      delete cleanProsody.numberSign;
+    }
     if (!(typeof rawProsody.atSign === 'string' && rawProsody.atSign.trim())) {
       delete cleanProsody.atSign;
     }

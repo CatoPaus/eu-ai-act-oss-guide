@@ -116,6 +116,7 @@ voice: "Kore"
 # secondaryRole: "Calm, serious regulatory and safety specialist who steps in specifically for binding legal duties, critical hazards, and mandatory procedures."
 audioMimeType: "audio/wav"
 sampleRate: 24000
+audioQa: true
 output:
   format: audio
 ---
@@ -152,4 +153,4 @@ output:
 
 ### Critical Stage 4 Dialect & Anti-Drift Rules (Zero `src/` Reads Needed)
 1. **Non-English Voice Design (`nb-NO`, `de-DE`, `fr-FR`, `ja-JP`, etc.):** Prebuilt voices (`Sulafat`, `Charon`, `Kore`, `Puck`, `Orus`) carry `en-US` acoustic references. For languages natively supported by `gemini-3.8-flash-tts`, omit `*VoiceDesignPrompt` in `04_audio.md` to automatically select the gender- and role-matched native persona from `workspace/_config/locale.json` `prosody.voicePersonas` and cache locked `voice_...` IDs in `workspace/_config/voice_locks.json`. For unlisted languages run in zero-shot `gemini-3.8-flash-tts` mode, `runStage4Flow` automatically skips `/v1beta/voices` `CreateVoice` conditioning so `sample_audio` never introduces non-lexical babble.
-2. **Keep `04_audio.md` Body Empty (`0` Chars) or `<= 80` Chars:** Never inject `{{voiceGuide}}`, `{{slotTitle}}`, or accent/nationality words into the `04_audio.md` body—`runStage4Flow` routes semantic blocks via `gemini-decision-1` (`0` output tokens, falling back to `gemini-4-hydrogen` `LOW`), chunks long paragraphs safely, normalizes numbers/units/statutes via `prepareTextForStudioTts()`, and lets the locked `voice_...` clip or native Open-TTS voice carry 100% of timbre and dialect.
+2. **Keep `04_audio.md` Body Empty (`0` Chars) or `<= 80` Chars:** Never inject `{{voiceGuide}}`, `{{slotTitle}}`, or accent/nationality words into the `04_audio.md` body—`runStage4Flow` routes semantic blocks via `gemini-decision-1` (`0` output tokens, falling back to `gemini-4-hydrogen` `LOW`), chunks long paragraphs safely (`<= 820` chars), normalizes numbers/units/statutes via `prepareTextForStudioTts()`, runs a per-turn `gemini-decision-1` multimodal Audio QA gate (`audioQa: true` by default -> `stages/04_audio/output/decision_trace.json`, re-synthesizing only failing segments on unscripted speech, clipped endings, or vocal glitches), appends `180 ms` digital zero-PCM trailing room-tone cushion, and lets the locked `voice_...` clip or native Open-TTS voice carry 100% of timbre and dialect.

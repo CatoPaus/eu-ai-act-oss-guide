@@ -415,9 +415,25 @@ export function prepareTextForStudioTts(
       '$1, '
     );
 
+  // Separate hyphenated uppercase technical/scenario/standard codes with trailing dot-decimals
+  // (`SSP3-7.0` -> `SSP3 7,0` / `SSP3 7.0`, `RCP-8.5` -> `RCP 8,5`) so neural TTS never verbalizes `-` as a dash/hyphen word,
+  // while preserving single-letter ISO annex clauses (`A-4.1`), statute sections (`§ 4-1`), and multi-segment dates.
+  const separateTechnicalCodeHyphenDecimals = (input: string): string => {
+    const decChar = resolveCldrNumberSeparators(targetTag).decimal;
+    return input.replace(
+      /(?<![\p{L}\p{N}_-])([\p{Lu}]{2,6}\d{0,2})-(\d+)\.(\d+)(?![\p{L}\p{N}_-]|\.\d)/gu,
+      (_m, code: string, intP: string, fracP: string) => `${code} ${intP}${decChar}${fracP}`
+    );
+  };
+
   s = replacePairedIdentifierSlashes(s);
+  s = separateTechnicalCodeHyphenDecimals(s);
 
   if (!prosody) {
+    s = s.replace(
+      /(?<![\p{L}\p{N}-])\b(\d{1,4})-(0\d{1,5})\b(?![-\p{L}\p{N}])/gu,
+      (_m, pre: string, zSeq: string) => `${pre}, ${Array.from(zSeq).join(' ')}`
+    );
     s = normalizeLocaleDecimalSeparators(s, targetTag, null);
     s = separateAcronymHyphenCompounds(s);
     s = unwrapUtteranceFinalParenthetical(s);
@@ -508,7 +524,11 @@ export function prepareTextForStudioTts(
       if (!hundredsWord) return null;
       if (rem === 0) return hundredsWord;
       const remWord = resolveCardinal(String(rem));
-      return remWord ? `${hundredsWord} ${remWord}` : null;
+      const hundredJoiner =
+        typeof p.cardinalHundredJoiner === 'string' && p.cardinalHundredJoiner.length > 0
+          ? p.cardinalHundredJoiner
+          : ' ';
+      return remWord ? `${hundredsWord}${hundredJoiner}${remWord}` : null;
     }
     return null;
   };
@@ -667,6 +687,33 @@ export function prepareTextForStudioTts(
       (_m, a: string, b: string) =>
         a.includes(':') && (a.length >= 5 || b.length >= 5) ? `${a} ${p.to} ${b}` : _m
     )
+    // Expand 4-digit calendar, planning, and academic/fiscal year spans (`2021–2025`, `(2026–2027)`, `2021-2025`, `2026/2027`, `2026/27`)
+    .replace(
+      /\b(1\d{3}|20\d{2})\s*[–—]\s*(1\d{3}|20\d{2})\b/g,
+      (full, a: string, b: string) => {
+        const y1 = Number(a);
+        const y2 = Number(b);
+        return y2 > y1 && y2 - y1 <= 200 ? `${a} ${p.to} ${b}` : full;
+      }
+    )
+    .replace(
+      /(?<![\p{L}\p{N}-])\b(1\d{3}|20\d{2})-(1\d{3}|20\d{2})\b(?![\p{L}\p{N}-])/gu,
+      (full, a: string, b: string) => {
+        const y1 = Number(a);
+        const y2 = Number(b);
+        return y2 > y1 && y2 - y1 <= 200 ? `${a} ${p.to} ${b}` : full;
+      }
+    )
+    .replace(
+      /(?<![:/\p{L}\p{N}-])\b(19\d{2}|20\d{2})\/(19\d{2}|20\d{2}|\d{2})\b(?![:/\p{L}\p{N}-])/gu,
+      (full, a: string, b: string) => {
+        const y1 = Number(a);
+        const y2 = b.length === 2 ? Math.floor(y1 / 100) * 100 + Number(b) : Number(b);
+        return y2 > y1 && y2 - y1 <= 5 ? `${a} ${p.to} ${y2}` : full;
+      }
+    )
+    // Expand letter-suffixed parcel/unit en-dash ranges (`1a–1b`, `2A–2C`) and 1..3-digit numeric ranges
+    .replace(/\b(\d{1,3}[A-Za-z])\s*[–—]\s*(\d{1,3}[A-Za-z])\b/g, (_m, a, b) => `${a} ${p.to} ${b}`)
     .replace(/\b(\d{1,3})\s*[–—]\s*(\d{1,3})\b/g, (_m, a, b) => `${a} ${p.to} ${b}`)
     .replace(
       /(?<![:\p{L}\p{N}.-])\b([01]\d|2[0-3]):(0[1-9]|[1-5]\d)\b(?![:\p{L}\p{N}-])/gu,
@@ -710,6 +757,59 @@ export function prepareTextForStudioTts(
       }
     )
     .replace(/(?<![:\p{L}\p{N}-])\b0([1-9]:[0-5]\d)\b(?![:\p{L}\p{N}-])/gu, '$1');
+
+  // Expand zero-padded hyphenated serial/component identifiers (`59-001` -> `59, null null en` / `59, 0 0 1`)
+  // so neural TTS never reads the hyphen as subtraction (`minus`) and never fuses `59 001` as 59,001.
+  const hasAllDigitWordsForSerial = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].every((d) =>
+    Boolean(cardinalsMap[d])
+  );
+  s = s.replace(
+    /(?<![\p{L}\p{N}-])\b(\d{1,4})-(0\d{1,5})\b(?![-\p{L}\p{N}])/gu,
+    (_m, prefix: string, zeroSeq: string) => {
+      const spokenZeroSeq = hasAllDigitWordsForSerial
+        ? Array.from(zeroSeq, (d) => cardinalsMap[d]).join(' ')
+        : Array.from(zeroSeq).join(' ');
+      return `${prefix}, ${spokenZeroSeq}`;
+    }
+  );
+
+  // Expand hash-prefixed item/ordinal designators (`#13`, `(#13)`) using Layer 3 localized number word
+  // (`prosody.numberSign`, `prosody.abbreviations["nr."|"no."]`, or `prosody.divisions` fallback) so TTS never reads `#13` as bare digits `"1 3"`.
+  const localizedNumberWord = (() => {
+    if (typeof p.numberSign === 'string' && p.numberSign.trim()) {
+      return p.numberSign.trim();
+    }
+    for (const [ak, av] of Object.entries(p.abbreviations || {})) {
+      const cleanK = String(ak || '').trim();
+      const cleanV = String(av || '').trim();
+      if (cleanV && /^(?:nr|no|núm|num)\.?$|^n[°º]$/i.test(cleanK)) {
+        return cleanV;
+      }
+    }
+    const defDivLen = DEFAULT_ICM_LOCALE.prosody.divisions?.length || 16;
+    if (Array.isArray(p.divisions) && p.divisions.length === defDivLen) {
+      const tailDiv = String(p.divisions[defDivLen - 1] || '').trim();
+      if (tailDiv) return tailDiv;
+    }
+    return targetBase === 'en' ? 'number' : '';
+  })();
+  if (localizedNumberWord) {
+    s = s.replace(
+      /(?<=^|[\s([{"«“])#(\d{1,6})\b(?![\p{L}\p{N}_-])/gu,
+      (_m, digits: string) => {
+        const n = Number(digits);
+        const spokenNum =
+          canVerbalizeProseCardinals &&
+          !digits.startsWith('0') &&
+          n >= 1 &&
+          n <= 99 &&
+          (n !== 1 || p.cardinalOneInvariant)
+            ? resolveCardinal(String(n)) || digits
+            : digits;
+        return `${localizedNumberWord} ${spokenNum}`;
+      }
+    );
+  }
 
   // Normalize raw JSON/API dot-decimal quantities (`4.9` -> `4,9`, `437.6` -> `437,6`) to CLDR comma decimals
   // for comma-decimal BCP-47 locales before `%`, abbreviation, and unit verbalization (ISO 80000-1 §7.3.2 & ISO 2145).

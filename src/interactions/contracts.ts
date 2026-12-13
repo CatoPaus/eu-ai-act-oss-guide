@@ -10,6 +10,7 @@ export interface StagePromptContract {
   isAutoThinking?: boolean;
   minTier?: ComputeTier;
   visualQa?: boolean;
+  audioQa?: boolean;
   maxOutputTokens: number;
   thinkingLevel: ThinkingLevel;
   includeThoughts: boolean;
@@ -222,6 +223,9 @@ export function loadStagePromptContract(
   const visualQaMatch = frontmatter.match(/^\s*(?:visualQa|visual_qa):\s*(true|false)\b/im);
   const visualQa = visualQaMatch ? visualQaMatch[1].toLowerCase() === 'true' : undefined;
 
+  const audioQaMatch = frontmatter.match(/^\s*(?:audioQa|audio_qa):\s*(true|false)\b/im);
+  const audioQa = audioQaMatch ? audioQaMatch[1].toLowerCase() === 'true' : undefined;
+
   const includeThoughtsMatch = frontmatter.match(/includeThoughts:\s*(true|false)/i);
   const includeThoughts = includeThoughtsMatch
     ? includeThoughtsMatch[1].toLowerCase() === 'true'
@@ -363,6 +367,7 @@ export function loadStagePromptContract(
     isAutoThinking,
     ...(minTier ? { minTier } : {}),
     ...(visualQa !== undefined ? { visualQa } : {}),
+    ...(audioQa !== undefined ? { audioQa } : {}),
     maxOutputTokens,
     thinkingLevel,
     includeThoughts,

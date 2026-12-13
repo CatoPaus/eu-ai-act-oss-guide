@@ -176,6 +176,26 @@ export interface FlashTtsDialogueTurn {
   style?: string;
 }
 
+export const DEFAULT_TTS_AUDIO_QA_DEFECT_THRESHOLD = 0.55;
+
+export interface FlashTtsAudioQaConfig {
+  enabled?: boolean;
+  workspaceRoot?: string;
+  stageDir?: string;
+  slotId?: string;
+  segmentIndex?: number;
+  defectThreshold?: number;
+  maxQaRetries?: number;
+}
+
+export interface FlashTtsAudioQaTelemetry {
+  evaluatedSegments: number;
+  retriedSegments: number;
+  totalRetries: number;
+  decisionTokens: number;
+  flaggedCheckpoints: string[];
+}
+
 export interface FlashTtsAudioRequestOptions {
   transcriptText?: string;
   styleInstruction?: string;
@@ -188,6 +208,7 @@ export interface FlashTtsAudioRequestOptions {
   sampleRate?: number;
   store?: boolean;
   maxRetries?: number;
+  audioQa?: FlashTtsAudioQaConfig;
 }
 
 export interface FlashTtsAudioResult {
@@ -199,6 +220,7 @@ export interface FlashTtsAudioResult {
   durationSeconds?: number;
   thoughts: string[];
   usage: InteractionUsageTelemetry;
+  qaTelemetry?: FlashTtsAudioQaTelemetry;
 }
 
 export interface PromptedVoiceResult {
@@ -508,7 +530,7 @@ export function computeVoiceLockFingerprint(input: {
     baseVoice: input.baseVoice.trim().toLowerCase(),
     languageCode: normLang,
     voiceDesignPrompt: input.voiceDesignPrompt.trim().replace(/\s+/g, ' '),
-    ...(isNonEnglishPrebuilt ? { nativeSampleConditioning: 'v2-dialect-qa' } : {}),
+    ...(isNonEnglishPrebuilt ? { nativeSampleConditioning: 'v3-lexical-vocal-qa' } : {}),
   });
   return crypto.createHash('sha256').update(canonical).digest('hex').slice(0, 16);
 }
@@ -540,6 +562,12 @@ export function buildVoiceLockQaSpec(input: {
         trueDescription: `The speaker in the audio clip speaks intelligibly in the target language (${lang}).`,
         falseDescription: `The speaker in the audio clip speaks in English or a different language than ${lang}, or emits non-lexical babble.`,
       },
+      hasCleanLexicalAndVocalFidelity: {
+        type: 'noul',
+        instructions: `Is the audio preview articulated with clean, natural studio vocal phonation and authentic, grammatical words in ${lang}—free of invented pseudo-words, unrequested foreign/English loanwords mixed into ${lang}, or harsh vocal fry/crack distortion?`,
+        trueDescription: `Smooth, natural studio vocal phonation speaking authentic, grammatical ${lang} words without invented pseudo-words, foreign loanword bleed, or harsh vocal distortion.`,
+        falseDescription: `Contains invented pseudo-words or garbled syllables, unrequested English/foreign loanwords mixed into ${lang}, or harsh vocal crack/fry distortion.`,
+      },
       ...(persona
         ? {
             matchesRequestedDialectAndStandard: {
@@ -561,9 +589,10 @@ export function evaluateVoiceLockQaAnswers(
   answers: Record<string, { noul?: number }> | undefined
 ): {
   accepted: boolean;
-  reason?: 'language_mismatch' | 'dialect_or_standard_drift';
+  reason?: 'language_mismatch' | 'dialect_or_standard_drift' | 'lexical_or_vocal_artifact';
   langNoul?: number;
   dialectNoul?: number;
+  fidelityNoul?: number;
 } {
   const langNoul = answers?.matchesTargetLanguage?.noul;
   if (typeof langNoul === 'number' && langNoul < 0.5) {
@@ -573,7 +602,17 @@ export function evaluateVoiceLockQaAnswers(
   if (typeof dialectNoul === 'number' && dialectNoul < 0.5) {
     return { accepted: false, reason: 'dialect_or_standard_drift', langNoul, dialectNoul };
   }
-  return { accepted: true, langNoul, dialectNoul };
+  const fidelityNoul = answers?.hasCleanLexicalAndVocalFidelity?.noul;
+  if (typeof fidelityNoul === 'number' && fidelityNoul < 0.5) {
+    return {
+      accepted: false,
+      reason: 'lexical_or_vocal_artifact',
+      langNoul,
+      dialectNoul,
+      fidelityNoul,
+    };
+  }
+  return { accepted: true, langNoul, dialectNoul, fidelityNoul };
 }
 
 /**
@@ -698,7 +737,9 @@ export async function ensureWorkspaceLockedVoice(options: {
           const reasonMsg =
             verdict.reason === 'dialect_or_standard_drift'
               ? `sample_audio drifted from requested broadcast dialect/standard, dialectNoul=${(verdict.dialectNoul ?? 0).toFixed(2)}`
-              : `sample_audio did not match "${options.languageCode}", langNoul=${(verdict.langNoul ?? 0).toFixed(2)}`;
+              : verdict.reason === 'lexical_or_vocal_artifact'
+                ? `sample_audio contained pseudo-words, foreign loanwords, or vocal distortion, fidelityNoul=${(verdict.fidelityNoul ?? 0).toFixed(2)}`
+                : `sample_audio did not match "${options.languageCode}", langNoul=${(verdict.langNoul ?? 0).toFixed(2)}`;
           console.warn(
             `[Voices API Language/Dialect Gate]: Rejected voice "${created.id}" (attempt ${gateAttempt}/${maxGateAttempts}: ${reasonMsg}) — deleting and ${gateAttempt < maxGateAttempts ? 'retrying' : 'falling back to prebuilt voice'}...`
           );
@@ -773,18 +814,23 @@ export async function ensureWorkspaceLockedVoice(options: {
 }
 
 /**
- * Safe per-request character ceiling (~55–65s of studio speech) keeping every `/v1beta/interactions`
- * TTS call well below `gemini-3.8-flash-tts`'s ~135–145s (~1,700-char) server-side acoustic context
- * buffer rollover so voices and dialects never reset mid-paragraph.
+ * Safe per-request character ceiling (~45–50s of studio speech) keeping every `/v1beta/interactions`
+ * TTS call compact while allowing full `500–780`-char paragraphs to synthesize in one natural breath
+ * without orphan tail sentences or server-side acoustic context rollover.
  */
-export const MAX_TTS_CHARS_PER_CALL = 950;
+export const MAX_TTS_CHARS_PER_CALL = 820;
 
 /**
- * Gemini 3.8 TTS native inline pause control token (`speech-generation.md#pacing-and-pauses` & `#vocal-bursts`,
- * officially used in English across all 250 supported speech languages). Appended at the transport boundary of
- * each `/v1beta/interactions` `gemini-3.8-flash-tts` synthesis request so autoregressive end-of-stream (`EOS`)
- * frame prediction completes 100% of the final word's release syllable before closing the stream, without
- * altering `prompt_assembled.md` or external Open-TTS HTTP transcripts.
+ * Minimum digital zero-PCM trailing room-tone cushion (`180 ms`) appended in Node.js to synthesized
+ * WAV segments so HTML5 `<audio>` elements and `ffmpeg` MP3 frames never clip final syllable releases,
+ * without injecting post-period `<short pause>` tags that can induce trailing conversational sign-offs.
+ */
+export const DEFAULT_WAV_TRAILING_SILENCE_MS = 180;
+
+/**
+ * Gemini 3.8 TTS native inline pause control token (`speech-generation.md#pacing-and-pauses`).
+ * Reserved strictly for intra-utterance pauses between phrases; never auto-appended after final terminal
+ * punctuation on leaf turns where post-period pause tags can trigger unscripted sign-off hallucinations.
  */
 export const FLASH_TTS_TERMINAL_PAUSE_TAG = '<short pause>';
 
@@ -824,21 +870,180 @@ export function unwrapUtteranceFinalParenthetical(input: string): string {
 }
 
 /**
- * Appends ` <short pause>` to the end of a non-empty `gemini-3.8-flash-tts` leaf transcript (unwrapping
- * any newly chunk-final clause-attached parenthetical citation/quantity first) unless it already ends
- * with an explicit `<short pause>` or `<long pause>` inline control token.
+ * Sanitizes a leaf `gemini-3.8-flash-tts` transcript at the transport boundary: unwraps utterance-final
+ * clause-attached parentheticals (`"...overgang til skole (paragraf to a)."` -> `"...overgang til skole, paragraf to a."`)
+ * and strips any dangling post-punctuation terminal `<short pause>` / `<long pause>` tag (preserving
+ * legitimate mid-utterance inline pause tags) so the autoregressive decoder never mistakes a post-period
+ * pause tag for a cue to utter unscripted conversational sign-offs.
  */
-export function ensureFlashTtsTerminalPauseTag(text: string): string {
+export function prepareFlashTtsLeafTranscript(text: string): string {
   const trimmed = String(text || '').trim();
   if (!trimmed) return '';
-  const pauseSuffixMatch = trimmed.match(/\s*(<(?:short|long)\s+pause>)\s*$/i);
-  if (pauseSuffixMatch) {
-    const body = unwrapUtteranceFinalParenthetical(
-      trimmed.slice(0, trimmed.length - pauseSuffixMatch[0].length).trim()
-    );
-    return body ? `${body} ${pauseSuffixMatch[1]}` : pauseSuffixMatch[1];
+  const withoutTrailingPauseTag = trimmed.replace(/\s*<(?:short|long)\s+pause>\s*$/i, '').trim();
+  if (!withoutTrailingPauseTag) return '';
+  return unwrapUtteranceFinalParenthetical(withoutTrailingPauseTag);
+}
+
+/**
+ * Backwards-compatible alias for `prepareFlashTtsLeafTranscript` (unwraps utterance-final parentheticals
+ * without appending a post-period `<short pause>` tag; digital EOS room-tone cushion is guaranteed via
+ * `ensureWavTrailingSilence()`).
+ */
+export function ensureFlashTtsTerminalPauseTag(text: string): string {
+  return prepareFlashTtsLeafTranscript(text);
+}
+
+/**
+ * Idempotently ensures a 16-bit PCM RIFF/WAVE buffer ends with at least `minTrailingSilenceMs`
+ * (`180 ms` default) of digital room-tone silence (`|sample| <= 64`) so final word releases never clip
+ * in browser playback or `ffmpeg` MP3 frame boundaries, without stacking duplicate silence across re-stitches.
+ */
+export function ensureWavTrailingSilence(
+  wavBuffer: Buffer,
+  minTrailingSilenceMs: number = DEFAULT_WAV_TRAILING_SILENCE_MS
+): Buffer {
+  if (!(minTrailingSilenceMs > 0)) return wavBuffer;
+  const meta = parseWavMetadata(wavBuffer);
+  if (
+    !meta.isWav ||
+    meta.audioFormat !== 1 ||
+    meta.bitsPerSample !== 16 ||
+    meta.sampleRate <= 0 ||
+    meta.channels <= 0
+  ) {
+    return wavBuffer;
   }
-  return `${unwrapUtteranceFinalParenthetical(trimmed)} ${FLASH_TTS_TERMINAL_PAUSE_TAG}`;
+  const frameBytes = meta.channels * 2;
+  const totalFrames = Math.floor(meta.dataBytes / frameBytes);
+  const requiredSilentFrames = Math.round((meta.sampleRate * minTrailingSilenceMs) / 1000);
+  if (requiredSilentFrames <= 0) return wavBuffer;
+
+  const pcmSlice = wavBuffer.subarray(meta.dataOffset, meta.dataOffset + totalFrames * frameBytes);
+  let trailingSilentFrames = 0;
+  for (
+    let frameIdx = totalFrames - 1;
+    frameIdx >= 0 && trailingSilentFrames < requiredSilentFrames;
+    frameIdx--
+  ) {
+    let frameIsQuiet = true;
+    const baseByte = frameIdx * frameBytes;
+    for (let ch = 0; ch < meta.channels; ch++) {
+      const sample = pcmSlice.readInt16LE(baseByte + ch * 2);
+      if (Math.abs(sample) > 64) {
+        frameIsQuiet = false;
+        break;
+      }
+    }
+    if (!frameIsQuiet) break;
+    trailingSilentFrames++;
+  }
+
+  const missingFrames = requiredSilentFrames - trailingSilentFrames;
+  if (missingFrames <= 0) return wavBuffer;
+  const padBytes = Buffer.alloc(missingFrames * frameBytes, 0);
+  return wrapPcm16InWavHeader(
+    Buffer.concat([pcmSlice, padBytes]),
+    meta.sampleRate,
+    meta.channels
+  );
+}
+
+/**
+ * Builds the `gemini-decision-1` (`0` output tokens) multimodal Audio QA specification for verifying
+ * a synthesized Stage 4 TTS segment against its exact verbatim input transcript.
+ */
+export function buildTtsSegmentAudioQaSpec(input: {
+  expectedTranscript: string;
+  languageCode?: string;
+}): {
+  contextText: string;
+  questions: Record<string, DecisionQuestionSpec>;
+} {
+  const lang = String(input.languageCode || '').trim();
+  const transcript = String(input.expectedTranscript || '').trim();
+  return {
+    contextText: [
+      ...(lang ? [`Target IETF BCP-47 speech locale: ${lang}.`] : []),
+      'Expected verbatim spoken transcript (speech must match from start to finish with zero extra trailing words and zero clipped endings):',
+      `"""${transcript}"""`,
+    ].join('\n'),
+    questions: {
+      has_unscripted_or_hallucinated_speech: {
+        type: 'noul',
+        instructions:
+          'Does the speaker utter any unscripted words, conversational sign-offs or acknowledgments after the final sentence, non-lexical babble, or repeated clauses that do NOT appear in the expected verbatim transcript?',
+        trueDescription:
+          'Extra unscripted words, trailing conversational sign-offs/fillers after the final period, babble, or duplicated phrases are audible outside the expected transcript.',
+        falseDescription:
+          'Speech begins on the first word and ends cleanly on the final word of the expected transcript with zero extra trailing words or babble.',
+      },
+      has_clipped_or_truncated_speech: {
+        type: 'noul',
+        instructions:
+          'Is the opening word or the final word/syllable of the expected verbatim transcript cut off, missing, or abruptly truncated before completing natural articulation?',
+        trueDescription:
+          'The beginning or final word/syllable of the expected transcript is audibly clipped, missing, or cut off mid-word before completion.',
+        falseDescription:
+          'Every word from the first word through the final syllable of the last word in the expected transcript is completely articulated.',
+      },
+      has_severe_vocal_glitch_or_mispronunciation: {
+        type: 'noul',
+        instructions:
+          'Does this audio segment suffer from a harsh pharyngeal vocal crack, gravelly/robotic voice break, an unintended switch into a different language, or a severely garbled/mispronounced word relative to the expected transcript?',
+        trueDescription:
+          'Audible harsh vocal crack, metallic/gravelly voice distortion, unintended foreign-language pronunciation, or severely garbled word.',
+        falseDescription:
+          'Smooth, steady studio vocal phonation and clear target-language pronunciation throughout the segment.',
+      },
+    },
+  };
+}
+
+/**
+ * Evaluates `04_audio_qa_<slot>_seg<N>` `noul` defect scores from `gemini-decision-1`.
+ */
+export function evaluateTtsSegmentAudioQaAnswers(
+  answers: Record<string, { noul?: number }> | undefined,
+  defectThreshold: number = DEFAULT_TTS_AUDIO_QA_DEFECT_THRESHOLD
+): {
+  passed: boolean;
+  maxDefectNoul: number;
+  hallucinatedNoul: number;
+  clippedNoul: number;
+  glitchNoul: number;
+  reasons: string[];
+} {
+  const hallucinatedNoul =
+    typeof answers?.has_unscripted_or_hallucinated_speech?.noul === 'number'
+      ? answers.has_unscripted_or_hallucinated_speech.noul
+      : 0;
+  const clippedNoul =
+    typeof answers?.has_clipped_or_truncated_speech?.noul === 'number'
+      ? answers.has_clipped_or_truncated_speech.noul
+      : 0;
+  const glitchNoul =
+    typeof answers?.has_severe_vocal_glitch_or_mispronunciation?.noul === 'number'
+      ? answers.has_severe_vocal_glitch_or_mispronunciation.noul
+      : 0;
+  const maxDefectNoul = Math.max(hallucinatedNoul, clippedNoul, glitchNoul);
+  const reasons: string[] = [];
+  if (hallucinatedNoul >= defectThreshold) {
+    reasons.push(`hallucinated=${hallucinatedNoul.toFixed(2)}`);
+  }
+  if (clippedNoul >= defectThreshold) {
+    reasons.push(`clipped=${clippedNoul.toFixed(2)}`);
+  }
+  if (glitchNoul >= defectThreshold) {
+    reasons.push(`glitch=${glitchNoul.toFixed(2)}`);
+  }
+  return {
+    passed: maxDefectNoul < defectThreshold,
+    maxDefectNoul,
+    hallucinatedNoul,
+    clippedNoul,
+    glitchNoul,
+    reasons,
+  };
 }
 
 /**
@@ -1025,7 +1230,7 @@ export async function generateFlashTtsAudioInteraction(
     }
   }
 
-  const maxChunkTextChars = MAX_TTS_CHARS_PER_CALL - (FLASH_TTS_TERMINAL_PAUSE_TAG.length + 1);
+  const maxChunkTextChars = MAX_TTS_CHARS_PER_CALL;
   const hasMultiSpeakerCustomVoice =
     validTurns.length > 0 &&
     speakerMap.size >= 2 &&
@@ -1038,8 +1243,10 @@ export async function generateFlashTtsAudioInteraction(
 
   if (hasMultiSpeakerCustomVoice || hasOversizedMultiTurn) {
     const targetRate = options.sampleRate || 24000;
-    const sameSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.18) * 2, 0);
-    const switchSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.26) * 2, 0);
+    // Leaf segments already carry `DEFAULT_WAV_TRAILING_SILENCE_MS` (180 ms) trailing silence;
+    // add +100 ms extra on speaker transitions (280 ms total) and +0 ms on same-speaker continuations.
+    const sameSpeakerPauseBytes = Buffer.alloc(0);
+    const switchSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.1) * 2, 0);
     const expandedSegments: Array<{ voice: string; text: string; style?: string }> = [];
 
     for (const turn of validTurns) {
@@ -1069,6 +1276,13 @@ export async function generateFlashTtsAudioInteraction(
       outputTokens: 0,
       totalTokens: 0,
     };
+    const aggQa: FlashTtsAudioQaTelemetry = {
+      evaluatedSegments: 0,
+      retriedSegments: 0,
+      totalRetries: 0,
+      decisionTokens: 0,
+      flaggedCheckpoints: [],
+    };
 
     for (let i = 0; i < expandedSegments.length; i++) {
       const seg = expandedSegments[i];
@@ -1082,17 +1296,21 @@ export async function generateFlashTtsAudioInteraction(
         sampleRate: targetRate,
         store: options.store,
         maxRetries,
+        ...(options.audioQa
+          ? { audioQa: { ...options.audioQa, segmentIndex: i + 1 } }
+          : {}),
       });
-      const wavMeta = parseWavMetadata(turnRes.audioBuffer);
+      const paddedWav = ensureWavTrailingSilence(turnRes.audioBuffer);
+      const wavMeta = parseWavMetadata(paddedWav);
       const pcmSlice = wavMeta.isWav
-        ? turnRes.audioBuffer.subarray(wavMeta.dataOffset, wavMeta.dataOffset + wavMeta.dataBytes)
-        : turnRes.audioBuffer;
-      if (i > 0 && pcmChunks.length > 0) {
-        pcmChunks.push(
+        ? paddedWav.subarray(wavMeta.dataOffset, wavMeta.dataOffset + wavMeta.dataBytes)
+        : paddedWav;
+      if (i > 0 && pcmChunks.length > 0 && switchSpeakerPauseBytes.length > 0) {
+        const extraPause =
           expandedSegments[i - 1].voice === seg.voice
             ? sameSpeakerPauseBytes
-            : switchSpeakerPauseBytes
-        );
+            : switchSpeakerPauseBytes;
+        if (extraPause.length > 0) pcmChunks.push(extraPause);
       }
       pcmChunks.push(pcmSlice);
       for (const th of turnRes.thoughts) {
@@ -1102,9 +1320,18 @@ export async function generateFlashTtsAudioInteraction(
       aggUsage.thoughtsTokens += turnRes.usage.thoughtsTokens;
       aggUsage.outputTokens += turnRes.usage.outputTokens;
       aggUsage.totalTokens += turnRes.usage.totalTokens;
+      if (turnRes.qaTelemetry) {
+        aggQa.evaluatedSegments += turnRes.qaTelemetry.evaluatedSegments;
+        aggQa.retriedSegments += turnRes.qaTelemetry.retriedSegments;
+        aggQa.totalRetries += turnRes.qaTelemetry.totalRetries;
+        aggQa.decisionTokens += turnRes.qaTelemetry.decisionTokens;
+        aggQa.flaggedCheckpoints.push(...turnRes.qaTelemetry.flaggedCheckpoints);
+      }
     }
 
-    const stitchedWav = wrapPcm16InWavHeader(Buffer.concat(pcmChunks), targetRate, 1);
+    const stitchedWav = ensureWavTrailingSilence(
+      wrapPcm16InWavHeader(Buffer.concat(pcmChunks), targetRate, 1)
+    );
     const stitchedMeta = parseWavMetadata(stitchedWav);
     return {
       status: 'completed',
@@ -1114,16 +1341,18 @@ export async function generateFlashTtsAudioInteraction(
       ...(stitchedMeta.durationSeconds > 0 ? { durationSeconds: stitchedMeta.durationSeconds } : {}),
       thoughts: combinedThoughts,
       usage: aggUsage,
+      ...(aggQa.evaluatedSegments > 0 ? { qaTelemetry: aggQa } : {}),
     };
   }
 
   let contentParts: Array<Record<string, any>>;
   let speechConfig: Record<string, any> | Array<Record<string, any>>;
+  let leafExpectedTranscript = '';
 
   if (validTurns.length > 0 && speakerMap.size >= 2) {
-    contentParts = validTurns.map((t, idx) => ({
+    contentParts = validTurns.map((t) => ({
       type: 'text',
-      text: idx === validTurns.length - 1 ? ensureFlashTtsTerminalPauseTag(t.text) : t.text.trim(),
+      text: prepareFlashTtsLeafTranscript(t.text),
       annotations: [
         {
           type: 'speech_metadata',
@@ -1132,6 +1361,7 @@ export async function generateFlashTtsAudioInteraction(
         },
       ],
     }));
+    leafExpectedTranscript = contentParts.map((p) => String(p.text || '')).join('\n\n');
     speechConfig = {
       speakers: Array.from(speakerMap.entries()).map(([speaker, voice]) => ({
         speaker,
@@ -1146,14 +1376,12 @@ export async function generateFlashTtsAudioInteraction(
         : String(options.transcriptText || '').replace(/^\s*\[[^\]\r\n]{1,60}\]:\s*/gm, '')
     ).trim();
     const singleVoice = Array.from(speakerMap.values())[0] || resolvedVoice;
-    const hasExplicitPauseSuffix = /<(?:short|long)\s+pause>\s*$/i.test(singleText);
-    const effectiveSingleMax = hasExplicitPauseSuffix ? MAX_TTS_CHARS_PER_CALL : maxChunkTextChars;
+    const cleanedSingleForLen = singleText.replace(/\s*<(?:short|long)\s+pause>\s*$/i, '').trim();
 
-    if (singleText.length > effectiveSingleMax) {
+    if (cleanedSingleForLen.length > maxChunkTextChars) {
       const targetRate = options.sampleRate || 24000;
-      const sameSpeakerPauseBytes = Buffer.alloc(Math.round(targetRate * 0.18) * 2, 0);
       const safeChunks = splitTtsTranscriptIntoSafeChunks(
-        singleText,
+        cleanedSingleForLen,
         maxChunkTextChars,
         resolvedLang
       );
@@ -1164,6 +1392,13 @@ export async function generateFlashTtsAudioInteraction(
         thoughtsTokens: 0,
         outputTokens: 0,
         totalTokens: 0,
+      };
+      const aggQa: FlashTtsAudioQaTelemetry = {
+        evaluatedSegments: 0,
+        retriedSegments: 0,
+        totalRetries: 0,
+        decisionTokens: 0,
+        flaggedCheckpoints: [],
       };
       for (let i = 0; i < safeChunks.length; i++) {
         const subRes = await generateFlashTtsAudioInteraction({
@@ -1176,14 +1411,15 @@ export async function generateFlashTtsAudioInteraction(
           sampleRate: targetRate,
           store: options.store,
           maxRetries,
+          ...(options.audioQa
+            ? { audioQa: { ...options.audioQa, segmentIndex: i + 1 } }
+            : {}),
         });
-        const wavMeta = parseWavMetadata(subRes.audioBuffer);
+        const paddedWav = ensureWavTrailingSilence(subRes.audioBuffer);
+        const wavMeta = parseWavMetadata(paddedWav);
         const pcmSlice = wavMeta.isWav
-          ? subRes.audioBuffer.subarray(wavMeta.dataOffset, wavMeta.dataOffset + wavMeta.dataBytes)
-          : subRes.audioBuffer;
-        if (i > 0 && pcmChunks.length > 0) {
-          pcmChunks.push(sameSpeakerPauseBytes);
-        }
+          ? paddedWav.subarray(wavMeta.dataOffset, wavMeta.dataOffset + wavMeta.dataBytes)
+          : paddedWav;
         pcmChunks.push(pcmSlice);
         for (const th of subRes.thoughts) {
           if (!combinedThoughts.includes(th)) combinedThoughts.push(th);
@@ -1192,8 +1428,17 @@ export async function generateFlashTtsAudioInteraction(
         aggUsage.thoughtsTokens += subRes.usage.thoughtsTokens;
         aggUsage.outputTokens += subRes.usage.outputTokens;
         aggUsage.totalTokens += subRes.usage.totalTokens;
+        if (subRes.qaTelemetry) {
+          aggQa.evaluatedSegments += subRes.qaTelemetry.evaluatedSegments;
+          aggQa.retriedSegments += subRes.qaTelemetry.retriedSegments;
+          aggQa.totalRetries += subRes.qaTelemetry.totalRetries;
+          aggQa.decisionTokens += subRes.qaTelemetry.decisionTokens;
+          aggQa.flaggedCheckpoints.push(...subRes.qaTelemetry.flaggedCheckpoints);
+        }
       }
-      const stitchedWav = wrapPcm16InWavHeader(Buffer.concat(pcmChunks), targetRate, 1);
+      const stitchedWav = ensureWavTrailingSilence(
+        wrapPcm16InWavHeader(Buffer.concat(pcmChunks), targetRate, 1)
+      );
       const stitchedMeta = parseWavMetadata(stitchedWav);
       return {
         status: 'completed',
@@ -1205,6 +1450,7 @@ export async function generateFlashTtsAudioInteraction(
           : {}),
         thoughts: combinedThoughts,
         usage: aggUsage,
+        ...(aggQa.evaluatedSegments > 0 ? { qaTelemetry: aggQa } : {}),
       };
     }
 
@@ -1213,9 +1459,10 @@ export async function generateFlashTtsAudioInteraction(
     const singleStyle = isCustomVoiceId(singleVoice)
       ? sanitizeStyleForLockedVoice(rawSingleStyle)
       : rawSingleStyle;
+    leafExpectedTranscript = prepareFlashTtsLeafTranscript(singleText);
     const textPart: Record<string, any> = {
       type: 'text',
-      text: ensureFlashTtsTerminalPauseTag(singleText),
+      text: leafExpectedTranscript,
     };
     if (singleStyle) {
       textPart.annotations = [
@@ -1253,150 +1500,269 @@ export async function generateFlashTtsAudioInteraction(
     store: Boolean(options.store),
   };
 
-  let attempt = 0;
-  let retriedTtsWithoutLang = false;
-  while (true) {
-    try {
-      const response = await fetch(INTERACTIONS_API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Api-Revision': INTERACTIONS_API_REVISION,
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify(requestBody),
-      });
+  const synthesizeSingleLeafAttempt = async (): Promise<FlashTtsAudioResult> => {
+    let attempt = 0;
+    let retriedTtsWithoutLang = false;
+    while (true) {
+      try {
+        const response = await fetch(INTERACTIONS_API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Api-Revision': INTERACTIONS_API_REVISION,
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(requestBody),
+        });
 
-      if (!response.ok) {
-        const errText = await response.text();
-        if (
-          response.status === 400 &&
-          !retriedTtsWithoutLang &&
-          resolvedLang &&
-          /language|locale|bcp|unsupported|invalid/i.test(errText)
-        ) {
-          retriedTtsWithoutLang = true;
-          unsupportedTtsLanguageCodes.add(resolvedLang.toLowerCase());
-          console.warn(
-            `[TTS Language Fallback]: language "${resolvedLang}" not in explicit TTS catalog — retrying with automatic input-language detection...`
+        if (!response.ok) {
+          const errText = await response.text();
+          if (
+            response.status === 400 &&
+            !retriedTtsWithoutLang &&
+            resolvedLang &&
+            /language|locale|bcp|unsupported|invalid/i.test(errText)
+          ) {
+            retriedTtsWithoutLang = true;
+            unsupportedTtsLanguageCodes.add(resolvedLang.toLowerCase());
+            console.warn(
+              `[TTS Language Fallback]: language "${resolvedLang}" not in explicit TTS catalog — retrying with automatic input-language detection...`
+            );
+            const sc = requestBody.generation_config?.speech_config;
+            if (Array.isArray(sc)) {
+              for (const entry of sc) {
+                if (entry && typeof entry === 'object') delete entry.language;
+              }
+            } else if (sc && Array.isArray(sc.speakers)) {
+              for (const sp of sc.speakers) {
+                if (sp && typeof sp === 'object') delete sp.language;
+              }
+            }
+            continue;
+          }
+          const error: any = new Error(
+            `Interactions TTS API Error [${response.status} ${response.statusText}]: ${errText}`
           );
-          const sc = requestBody.generation_config?.speech_config;
-          if (Array.isArray(sc)) {
-            for (const entry of sc) {
-              if (entry && typeof entry === 'object') delete entry.language;
-            }
-          } else if (sc && Array.isArray(sc.speakers)) {
-            for (const sp of sc.speakers) {
-              if (sp && typeof sp === 'object') delete sp.language;
-            }
-          }
-          continue;
+          error.statusCode = response.status;
+          throw error;
         }
-        const error: any = new Error(
-          `Interactions TTS API Error [${response.status} ${response.statusText}]: ${errText}`
-        );
-        error.statusCode = response.status;
-        throw error;
-      }
 
-      const interaction = (await response.json()) as Record<string, any>;
-      if (interaction.status === 'failed') {
-        const details = (interaction.errors ?? [])
-          .map((e: any) => `${e.code ? `[${e.code}] ` : ''}${e.message || ''}`.trim())
-          .filter(Boolean)
-          .join('; ');
-        const err: any = new Error(
-          `Interactions TTS generation failed: ${details || 'Unknown error'}`
-        );
-        err.status = interaction.errors?.[0]?.code;
-        throw err;
-      }
+        const interaction = (await response.json()) as Record<string, any>;
+        if (interaction.status === 'failed') {
+          const details = (interaction.errors ?? [])
+            .map((e: any) => `${e.code ? `[${e.code}] ` : ''}${e.message || ''}`.trim())
+            .filter(Boolean)
+            .join('; ');
+          const err: any = new Error(
+            `Interactions TTS generation failed: ${details || 'Unknown error'}`
+          );
+          err.status = interaction.errors?.[0]?.code;
+          throw err;
+        }
 
-      let rawBase64 = '';
-      let rawMime = '';
-      const thoughts: string[] = [];
+        let rawBase64 = '';
+        let rawMime = '';
+        const thoughts: string[] = [];
 
-      if (Array.isArray(interaction.steps)) {
-        for (const step of interaction.steps) {
-          if (step?.type === 'thought' && Array.isArray(step.summary)) {
-            for (const sPart of step.summary) {
-              const t = String(typeof sPart === 'string' ? sPart : sPart?.text || '').trim();
-              if (t && !thoughts.includes(t)) thoughts.push(t);
+        if (Array.isArray(interaction.steps)) {
+          for (const step of interaction.steps) {
+            if (step?.type === 'thought' && Array.isArray(step.summary)) {
+              for (const sPart of step.summary) {
+                const t = String(typeof sPart === 'string' ? sPart : sPart?.text || '').trim();
+                if (t && !thoughts.includes(t)) thoughts.push(t);
+              }
             }
-          }
-          if (step?.type === 'model_output' && Array.isArray(step.content)) {
-            for (const part of step.content) {
-              if (part?.type === 'audio' && typeof part.data === 'string' && part.data.length > 0) {
-                rawBase64 = part.data;
-                rawMime = String(part.mime_type || part.mimeType || '');
+            if (step?.type === 'model_output' && Array.isArray(step.content)) {
+              for (const part of step.content) {
+                if (part?.type === 'audio' && typeof part.data === 'string' && part.data.length > 0) {
+                  rawBase64 = part.data;
+                  rawMime = String(part.mime_type || part.mimeType || '');
+                }
               }
             }
           }
         }
-      }
 
-      if (!rawBase64 && typeof interaction.output_audio?.data === 'string') {
-        rawBase64 = interaction.output_audio.data;
-        rawMime = String(interaction.output_audio.mime_type || interaction.output_audio.mimeType || '');
-      }
-      if (!rawBase64 && Array.isArray(interaction.outputs)) {
-        const audOut = interaction.outputs.find(
-          (o: any) => o?.type === 'audio' && typeof o.data === 'string'
-        );
-        if (audOut) {
-          rawBase64 = audOut.data;
-          rawMime = String(audOut.mime_type || audOut.mimeType || '');
+        if (!rawBase64 && typeof interaction.output_audio?.data === 'string') {
+          rawBase64 = interaction.output_audio.data;
+          rawMime = String(
+            interaction.output_audio.mime_type || interaction.output_audio.mimeType || ''
+          );
         }
-      }
+        if (!rawBase64 && Array.isArray(interaction.outputs)) {
+          const audOut = interaction.outputs.find(
+            (o: any) => o?.type === 'audio' && typeof o.data === 'string'
+          );
+          if (audOut) {
+            rawBase64 = audOut.data;
+            rawMime = String(audOut.mime_type || audOut.mimeType || '');
+          }
+        }
 
-      if (!rawBase64) {
-        throw new Error(
-          `Interactions TTS API (${resolvedModel}) returned no audio data part in steps[].content[].`
+        if (!rawBase64) {
+          throw new Error(
+            `Interactions TTS API (${resolvedModel}) returned no audio data part in steps[].content[].`
+          );
+        }
+
+        let audioBuffer: Buffer = Buffer.from(rawBase64, 'base64');
+        let detected = detectMediaMimeAndExtension(
+          audioBuffer,
+          rawMime || options.audioMimeType,
+          'audio'
         );
+        if (detected.mimeType === 'audio/l16') {
+          audioBuffer = wrapPcm16InWavHeader(audioBuffer, options.sampleRate || 24000, 1);
+          detected = { mimeType: 'audio/wav', ext: '.wav' };
+        }
+        if (detected.mimeType === 'audio/wav') {
+          audioBuffer = ensureWavTrailingSilence(audioBuffer);
+        }
+
+        const rawUsage = interaction.usage || {};
+        const usage: InteractionUsageTelemetry = {
+          inputTokens: rawUsage.total_input_tokens ?? 0,
+          thoughtsTokens: rawUsage.total_thought_tokens ?? 0,
+          outputTokens: rawUsage.total_output_tokens ?? 0,
+          totalTokens: rawUsage.total_tokens ?? 0,
+        };
+
+        const wavMeta =
+          detected.mimeType === 'audio/wav' ? parseWavMetadata(audioBuffer) : undefined;
+
+        return {
+          id: interaction.id,
+          status: interaction.status,
+          audioBuffer,
+          mimeType: detected.mimeType,
+          ext: detected.ext,
+          ...(wavMeta && wavMeta.durationSeconds > 0
+            ? { durationSeconds: wavMeta.durationSeconds }
+            : {}),
+          thoughts,
+          usage,
+        };
+      } catch (err: any) {
+        if (attempt < maxRetries && isRetryableError(err)) {
+          attempt++;
+          console.warn(
+            `[Retry ${attempt}/${maxRetries}] Transient error on ${resolvedModel}: ${err.message}. Retrying...`
+          );
+          await new Promise((r) => setTimeout(r, 1500 * attempt));
+          continue;
+        }
+        throw err;
       }
+    }
+  };
 
-      let audioBuffer: Buffer = Buffer.from(rawBase64, 'base64');
-      let detected = detectMediaMimeAndExtension(audioBuffer, rawMime || options.audioMimeType, 'audio');
-      if (detected.mimeType === 'audio/l16') {
-        audioBuffer = wrapPcm16InWavHeader(audioBuffer, options.sampleRate || 24000, 1);
-        detected = { mimeType: 'audio/wav', ext: '.wav' };
+  if (!options.audioQa?.enabled || !leafExpectedTranscript) {
+    return synthesizeSingleLeafAttempt();
+  }
+
+  const maxQaRetries = Math.max(0, Math.min(3, options.audioQa.maxQaRetries ?? 2));
+  const defectThreshold =
+    options.audioQa.defectThreshold ?? DEFAULT_TTS_AUDIO_QA_DEFECT_THRESHOLD;
+  const slotTag = options.audioQa.slotId || 'slot';
+  const segSuffix =
+    typeof options.audioQa.segmentIndex === 'number'
+      ? `_seg${options.audioQa.segmentIndex}`
+      : '';
+  const checkpointBase = `04_audio_qa_${slotTag}${segSuffix}`;
+
+  const qaSpec = buildTtsSegmentAudioQaSpec({
+    expectedTranscript: leafExpectedTranscript,
+    languageCode: resolvedLang,
+  });
+  const totalTtsUsage: InteractionUsageTelemetry = {
+    inputTokens: 0,
+    thoughtsTokens: 0,
+    outputTokens: 0,
+    totalTokens: 0,
+  };
+  const allLeafThoughts: string[] = [];
+  let qaDecisionTokens = 0;
+  let qaEvaluated = 0;
+  let qaRetriesUsed = 0;
+  let wasFlagged = false;
+  let bestCandidate: FlashTtsAudioResult | undefined;
+  let bestDefectScore = Number.POSITIVE_INFINITY;
+
+  for (let qaAttempt = 0; qaAttempt <= maxQaRetries; qaAttempt++) {
+    const candidate = await synthesizeSingleLeafAttempt();
+    totalTtsUsage.inputTokens += candidate.usage.inputTokens;
+    totalTtsUsage.thoughtsTokens += candidate.usage.thoughtsTokens;
+    totalTtsUsage.outputTokens += candidate.usage.outputTokens;
+    totalTtsUsage.totalTokens += candidate.usage.totalTokens;
+    for (const th of candidate.thoughts) {
+      if (!allLeafThoughts.includes(th)) allLeafThoughts.push(th);
+    }
+
+    try {
+      const qaBatch = await evaluateDecisions({
+        workspaceRoot: options.audioQa.workspaceRoot,
+        stageDir: options.audioQa.stageDir,
+        checkpoint: qaAttempt === 0 ? checkpointBase : `${checkpointBase}_retry${qaAttempt}`,
+        allowGenerativeFallback: false,
+        input: [
+          {
+            type: 'audio',
+            mime_type: candidate.mimeType,
+            data: candidate.audioBuffer.toString('base64'),
+          },
+          {
+            type: 'text',
+            text: qaSpec.contextText,
+          },
+        ],
+        questions: qaSpec.questions,
+      });
+      qaDecisionTokens += qaBatch.usage.totalTokens;
+      qaEvaluated++;
+      const verdict = evaluateTtsSegmentAudioQaAnswers(qaBatch.answers, defectThreshold);
+      if (verdict.maxDefectNoul < bestDefectScore) {
+        bestDefectScore = verdict.maxDefectNoul;
+        bestCandidate = candidate;
       }
-
-      const rawUsage = interaction.usage || {};
-      const usage: InteractionUsageTelemetry = {
-        inputTokens: rawUsage.total_input_tokens ?? 0,
-        thoughtsTokens: rawUsage.total_thought_tokens ?? 0,
-        outputTokens: rawUsage.total_output_tokens ?? 0,
-        totalTokens: rawUsage.total_tokens ?? 0,
-      };
-
-      const wavMeta =
-        detected.mimeType === 'audio/wav' ? parseWavMetadata(audioBuffer) : undefined;
-
-      return {
-        id: interaction.id,
-        status: interaction.status,
-        audioBuffer,
-        mimeType: detected.mimeType,
-        ext: detected.ext,
-        ...(wavMeta && wavMeta.durationSeconds > 0
-          ? { durationSeconds: wavMeta.durationSeconds }
-          : {}),
-        thoughts,
-        usage,
-      };
-    } catch (err: any) {
-      if (attempt < maxRetries && isRetryableError(err)) {
-        attempt++;
+      if (verdict.passed) {
+        bestCandidate = candidate;
+        break;
+      }
+      wasFlagged = true;
+      if (qaAttempt < maxQaRetries) {
+        qaRetriesUsed++;
         console.warn(
-          `[Retry ${attempt}/${maxRetries}] Transient error on ${resolvedModel}: ${err.message}. Retrying...`
+          `[Stage 4 Audio QA]: Detected acoustic defect in ${checkpointBase} (${verdict.reasons.join(', ')}) -> re-synthesizing segment (${qaRetriesUsed}/${maxQaRetries})...`
         );
-        await new Promise((r) => setTimeout(r, 1500 * attempt));
-        continue;
+      } else {
+        console.warn(
+          `[Stage 4 Audio QA]: Segment ${checkpointBase} remained above threshold after ${maxQaRetries} retries (${verdict.reasons.join(', ')}) — keeping cleanest take (maxDefect=${bestDefectScore.toFixed(2)}).`
+        );
       }
-      throw err;
+    } catch {
+      // Non-fatal: keep synthesized audio when Decision QA endpoint is unavailable or unmocked
+      bestCandidate = bestCandidate || candidate;
+      break;
     }
   }
+
+  const chosen = bestCandidate!;
+  return {
+    ...chosen,
+    thoughts: allLeafThoughts,
+    usage: totalTtsUsage,
+    ...(qaEvaluated > 0
+      ? {
+          qaTelemetry: {
+            evaluatedSegments: 1,
+            retriedSegments: qaRetriesUsed > 0 ? 1 : 0,
+            totalRetries: qaRetriesUsed,
+            decisionTokens: qaDecisionTokens,
+            flaggedCheckpoints: wasFlagged ? [checkpointBase] : [],
+          },
+        }
+      : {}),
+  };
 }
 
 /**

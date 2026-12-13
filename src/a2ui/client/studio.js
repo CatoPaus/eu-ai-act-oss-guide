@@ -715,12 +715,95 @@
         })
         .replace(/§§\s*(?=\d)/g, p.sections + " ")
         .replace(/§\s*(?=\d)/g, p.section + " ")
+        .replace(/\b(1\d{3}|20\d{2})\s*[–—]\s*(1\d{3}|20\d{2})\b/g, function (full, a, b) {
+          const y1 = Number(a);
+          const y2 = Number(b);
+          return y2 > y1 && y2 - y1 <= 200 ? a + " " + p.to + " " + b : full;
+        })
+        .replace(/(?<![\p{L}\p{N}-])\b(1\d{3}|20\d{2})-(1\d{3}|20\d{2})\b(?![\p{L}\p{N}-])/gu, function (full, a, b) {
+          const y1 = Number(a);
+          const y2 = Number(b);
+          return y2 > y1 && y2 - y1 <= 200 ? a + " " + p.to + " " + b : full;
+        })
+        .replace(/(?<![:/\p{L}\p{N}-])\b(19\d{2}|20\d{2})\/(19\d{2}|20\d{2}|\d{2})\b(?![:/\p{L}\p{N}-])/gu, function (full, a, b) {
+          const y1 = Number(a);
+          const y2 = b.length === 2 ? Math.floor(y1 / 100) * 100 + Number(b) : Number(b);
+          return y2 > y1 && y2 - y1 <= 5 ? a + " " + p.to + " " + y2 : full;
+        })
+        .replace(/\b(\d{1,3}[A-Za-z])\s*[–—]\s*(\d{1,3}[A-Za-z])\b/g, function (_m, a, b) {
+          return a + " " + p.to + " " + b;
+        })
+        .replace(/\b(\d{1,3})\s*[–—]\s*(\d{1,3})\b/g, function (_m, a, b) {
+          return a + " " + p.to + " " + b;
+        })
         .replace(/(^|[\s(])[−-]\s*(\d+[0-9,.]*)\s*°([CF])\b/g, function (_m, pre, num, scale) {
           return pre + p.minus + " " + num + " °" + scale;
         })
         .replace(/°C\b/g, " " + p.degreesCelsius)
         .replace(/°F\b/g, " " + p.degreesFahrenheit)
         .replace(/°/g, " " + p.degrees + " ");
+      const cardsObj = p.cardinals && typeof p.cardinals === "object" ? p.cardinals : {};
+      const hasAllDigits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"].every(function (d) {
+        return Boolean(cardsObj[d]);
+      });
+      s = s.replace(/(?<![\p{L}\p{N}-])\b(\d{1,4})-(0\d{1,5})\b(?![-\p{L}\p{N}])/gu, function (_m, pre, zSeq) {
+        const spokenZ = Array.from(zSeq, function (d) {
+          return hasAllDigits ? cardsObj[d] : d;
+        }).join(" ");
+        return pre + ", " + spokenZ;
+      });
+      let numWord =
+        typeof p.numberSign === "string" &&
+        p.numberSign.trim() &&
+        (targetMacro === "en" || p.numberSign.trim().toLowerCase() !== "number")
+          ? p.numberSign.trim()
+          : "";
+      if (!numWord && p.abbreviations && typeof p.abbreviations === "object") {
+        const aKeys = Object.keys(p.abbreviations);
+        for (let ni = 0; ni < aKeys.length; ni++) {
+          const nk = String(aKeys[ni] || "").trim();
+          const nv = String(p.abbreviations[aKeys[ni]] || "").trim();
+          if (nv && (/^(?:nr|no|núm|num)\.?$/i.test(nk) || /^n[°º]$/i.test(nk))) {
+            numWord = nv;
+            break;
+          }
+        }
+      }
+      if (!numWord && Array.isArray(p.divisions) && p.divisions.length === 16) {
+        const candDiv = String(p.divisions[15] || "").trim();
+        if (targetMacro === "en" || candDiv.toLowerCase() !== "number") {
+          numWord = candDiv;
+        }
+      }
+      if (!numWord && targetMacro === "en") numWord = "number";
+      if (numWord) {
+        s = s.replace(/(?<=^|[\s([{"«“])#(\d{1,6})\b(?![\p{L}\p{N}_-])/gu, function (_m, d) {
+          return numWord + " " + d;
+        });
+      }
+    } else {
+      s = s.replace(/(?<![\p{L}\p{N}-])\b(\d{1,4})-(0\d{1,5})\b(?![-\p{L}\p{N}])/gu, function (_m, pre, zSeq) {
+        return pre + ", " + Array.from(zSeq).join(" ");
+      });
+    }
+
+    // Separate hyphenated uppercase technical/scenario codes with trailing dot-decimals (`SSP3-7.0` -> `SSP3 7,0` / `SSP3 7.0`)
+    {
+      let techDecSep = ".";
+      if (typeof Intl !== "undefined" && typeof Intl.NumberFormat === "function") {
+        try {
+          const tParts = new Intl.NumberFormat(targetTag || "en").formatToParts(10.5);
+          for (let tpi = 0; tpi < tParts.length; tpi++) {
+            if (tParts[tpi].type === "decimal") techDecSep = tParts[tpi].value || ".";
+          }
+        } catch (_e) {}
+      }
+      s = s.replace(
+        /(?<![\p{L}\p{N}_-])([\p{Lu}]{2,6}\d{0,2})-(\d+)\.(\d+)(?![\p{L}\p{N}_-]|\.\d)/gu,
+        function (_m, code, intP, fracP) {
+          return code + " " + intP + techDecSep + fracP;
+        }
+      );
     }
 
     // Normalize raw JSON/API dot-decimal quantities (`4.9` -> `4,9`, `437.6` -> `437,6`) for CLDR comma-decimal locales (ISO 80000-1 §7.3.2)
