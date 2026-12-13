@@ -406,6 +406,121 @@ export function prepareTextForStudioTts(
           : `${acro} ${word}`
     );
 
+  // Unwrap parenthesized 2..5 uppercase-letter jurisdiction codes before YYYY/NNNN statutory act serials
+  // (`Regulation (EU) 2024/1689` -> `Regulation EU 2024, 1689`, `Decision (CFSP) 2024/28` -> `Decision CFSP 2024, 28`)
+  // and separate uppercase catalog scheme prefixes (`CELEX:02024R1689-20260727` -> `CELEX 02024R1689, 2026-07-27`)
+  // so neural TTS decoders never verbalize literal parentheses, slashes, colons, or dashes on legal act identifiers.
+  const unwrapJurisdictionActSerials = (input: string): string =>
+    input
+      .replace(
+        /\(([A-Z]{2,5})\)[ \t]+(19\d{2}|20\d{2})\/(\d{1,5})\b(?![/\p{L}\p{N}-])/gu,
+        '$1 $2, $3'
+      )
+      .replace(
+        /(?<![:/\p{L}\p{N}])([A-Z]{3,8}):(?=[A-Z0-9]{4,}\b)/gu,
+        '$1 '
+      )
+      .replace(
+        /\b(\d{5}[A-Z]{1,3}\d{3,5})-(19\d{2}|20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\b/g,
+        '$1, $2-$3-$4'
+      );
+
+  const ROMAN_SUBCLAUSE_LOWER_SET = new Set([
+    'ii',
+    'iii',
+    'iv',
+    'vi',
+    'vii',
+    'viii',
+    'ix',
+    'xi',
+    'xii',
+    'xiii',
+    'xiv',
+    'xv',
+  ]);
+
+  const formatStatutorySubclauseToken = (rawInner: string): string => {
+    const clean = rawInner.trim();
+    if (/^\d+$/.test(clean)) return clean;
+    const digitLetter = clean.match(/^(\d{1,2})([a-zA-Z]{1,2})$/);
+    if (digitLetter) {
+      const letters = digitLetter[2];
+      const formattedLetters =
+        letters.length === 1
+          ? letters.toUpperCase()
+          : Array.from(letters.toUpperCase()).join('-');
+      return `${digitLetter[1]} ${formattedLetters}`;
+    }
+    const lower = clean.toLowerCase();
+    if (clean.length === 1 || ROMAN_SUBCLAUSE_LOWER_SET.has(lower)) {
+      return clean.toUpperCase();
+    }
+    return Array.from(clean.toUpperCase()).join('-');
+  };
+
+  // Unwrap statutory/regulatory sub-clauses attached directly to section digits or Roman numerals
+  // (`Article 51(1)(b)` -> `Article 51, 1 B`, `Article 53(1)(c)–(d)` -> `Article 53, 1 C to D`,
+  // `Article 50(3)–(5)` -> `Article 50, 3 to 5`, `36 CFR 2.10(b)(9)` -> `36 CFR 2.10, B 9`,
+  // `Annex III(4)` -> `Annex III, 4`, `Article 5(1)(ba) and (bb)` -> `Article 5, 1 B-A and B-B`)
+  // so TTS never speaks `"brackets"`, `"bracket"`, `"slash"`, or `"dash"` while preserving `f(x)`, `dB(A)`, and `401(k)`.
+  const unwrapAttachedStatutorySubclauses = (input: string, rangeToWord?: string): string => {
+    const joinRange = rangeToWord && rangeToWord.trim() ? ` ${rangeToWord.trim()} ` : '–';
+    return input.replace(
+      /(?:(?<![\p{L}\p{N}_+])(\d+(?:[.-]\d+)*)|(?<=^|[\s([{"«“])(X{0,2}(?:IX|IV|V?I{1,3})|X{1,3}))((?:\((?:\d{1,3}|\d{1,2}[a-zA-Z]{1,2}|[a-zA-Z]{1,4})\)){1,5})(?:[ \t]*[–—-][ \t]*\((\d{1,3}|\d{1,2}[a-zA-Z]{1,2}|[a-zA-Z]{1,4})\))?(?:([ \t]+\p{Ll}{1,5}[ \t]+)\(([a-z]{1,3})\))?(?![\p{L}\p{N}_(])/gu,
+      (
+        full,
+        digitBase: string | undefined,
+        romanBase: string | undefined,
+        chain: string,
+        rangeEnd: string | undefined,
+        coordJoiner: string | undefined,
+        coordSub: string | undefined,
+        offset: number,
+        fullStr: string
+      ) => {
+        const base = digitBase ?? romanBase ?? '';
+        if (!base) return full;
+        const rawParts = Array.from(chain.matchAll(/\(([^()]+)\)/g), (m) => m[1].trim());
+        if (rawParts.length === 0) return full;
+
+        const allCheck = rangeEnd ? [...rawParts, rangeEnd.trim()] : rawParts;
+        for (const pt of allCheck) {
+          if (/^[A-Z]{2,}$/.test(pt)) return full;
+          if (/^[A-Z]$/.test(pt) && rawParts.length < 2) return full;
+        }
+
+        // Preserve standalone retirement/plan codes like `a 401(k) plan` (bare integer + single lowercase letter
+        // with no range and no preceding `§`, abbreviation dot, or >=3-letter capitalized statutory lead).
+        if (
+          digitBase &&
+          /^\d+$/.test(digitBase) &&
+          rawParts.length === 1 &&
+          !rangeEnd &&
+          !coordSub &&
+          /^[a-z]$/.test(rawParts[0])
+        ) {
+          const beforeSlice = String(fullStr).slice(Math.max(0, Number(offset) - 56), Number(offset));
+          const hasStatutoryContext =
+            /§/.test(beforeSlice) ||
+            /\p{L}\.[ \t]*$/u.test(beforeSlice) ||
+            /\b\p{Lu}[\p{L}-]{2,}\b/u.test(beforeSlice);
+          if (!hasStatutoryContext) return full;
+        }
+
+        const formattedChain = rawParts.map(formatStatutorySubclauseToken).join(' ');
+        const withRange = rangeEnd
+          ? `${formattedChain}${joinRange}${formatStatutorySubclauseToken(rangeEnd)}`
+          : formattedChain;
+        const withCoord =
+          coordJoiner && coordSub
+            ? `${withRange}${coordJoiner}${formatStatutorySubclauseToken(coordSub)}`
+            : withRange;
+        return `${base}, ${withCoord}`;
+      }
+    );
+  };
+
   // Convert slash separators between paired labeled identifiers (`<label> <id> / <label> <id>`, e.g. parcel, registry,
   // or clause pairs) into a clean prosodic comma pause so neural TTS never verbalizes standalone `/` literally,
   // while leaving fractions (`60/72`), ratios, URLs, and unit rates (`m/s`, `400 kr/mnd`) untouched.
@@ -426,6 +541,8 @@ export function prepareTextForStudioTts(
     );
   };
 
+  s = unwrapJurisdictionActSerials(s);
+  s = unwrapAttachedStatutorySubclauses(s, prosody?.to);
   s = replacePairedIdentifierSlashes(s);
   s = separateTechnicalCodeHyphenDecimals(s);
 
@@ -705,11 +822,19 @@ export function prepareTextForStudioTts(
       }
     )
     .replace(
-      /(?<![:/\p{L}\p{N}-])\b(19\d{2}|20\d{2})\/(19\d{2}|20\d{2}|\d{2})\b(?![:/\p{L}\p{N}-])/gu,
+      /(?<![:/\p{L}\p{N}-])\b(19\d{2}|20\d{2})\/(19\d{2}|20\d{2}|\d{2,5})\b(?![:/\p{L}\p{N}-])/gu,
       (full, a: string, b: string) => {
         const y1 = Number(a);
-        const y2 = b.length === 2 ? Math.floor(y1 / 100) * 100 + Number(b) : Number(b);
-        return y2 > y1 && y2 - y1 <= 5 ? `${a} ${p.to} ${y2}` : full;
+        if (b.length === 2 || b.length === 4) {
+          const y2 = b.length === 2 ? Math.floor(y1 / 100) * 100 + Number(b) : Number(b);
+          if (y2 === y1 + 1) {
+            return `${a} ${p.to} ${y2}`;
+          }
+        }
+        if (b.length >= 3 && !(y1 % 100 === 0 && Number(b) % 100 === 0)) {
+          return `${a}, ${b}`;
+        }
+        return full;
       }
     )
     // Expand letter-suffixed parcel/unit en-dash ranges (`1a–1b`, `2A–2C`) and 1..3-digit numeric ranges

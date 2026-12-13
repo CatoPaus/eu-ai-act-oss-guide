@@ -15593,6 +15593,120 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
             `P9.ae enforces 0-token PCM mid-speech cutoff detection, raised-cosine boundary tapering, raw pre-pad 04_audio_qa order, and 3-stage Voice-Lock lexical/PCM gating (abrupt=${JSON.stringify(abruptStats)}, decayed=${JSON.stringify(decayedStats)}, deleted=${deletedVoicesP9ae.join(',')}, locked=${lockedResP9ae?.voiceId}, pcmRetryQa=${JSON.stringify(pcmRetryRes?.qaTelemetry)})`
           );
         }
+
+        // Phase P9.af — Statutory Sub-Clause & Jurisdiction-Act Prosody + Per-Host Drift Concurrency & RFC 9111 Date-Age Cache Clock Filtering
+        {
+          const statutoryEn = prepareTextForStudioTts(
+            'Under Regulation (EU) 2024/1689 Article 53(2), Decision (CFSP) 2024/28, and Directive 2019/790, providers file the Article 53(1)(d) summary, track Article 51(1)(b), Article 53(1)(c)–(d), Article 50(3)–(5), Article 5(1)(ba) and (bb), Annex III(4), 36 CFR § 2.10(b)(9), and CELEX:02024R1689-20260727 during fiscal year 2026/27 while keeping f(x), 70 dB(A), and a 401(k) plan intact.',
+            'en-US'
+          );
+
+          const tmpP9afDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oks-p9af-drift-'));
+          let maxConcurrentSameHost = 0;
+          let activeSameHost = 0;
+          let retried429Count = 0;
+          let driftReportP9af: Awaited<ReturnType<typeof checkOkfBundleDrift>> | undefined;
+          try {
+            const refsDir = path.join(tmpP9afDir, 'references');
+            fs.mkdirSync(refsDir, { recursive: true });
+            const sourcesYaml = Array.from({ length: 6 }, (_v, idx) =>
+              [
+                `  - id: eu-doc-${idx + 1}`,
+                `    title: "EU Digital Strategy Guidance ${idx + 1}"`,
+                `    resource: "https://digital-strategy.ec.europa.eu/en/library/guidance-${idx + 1}"`,
+                `    retrieved_at: "2026-12-13T11:05:00Z"`,
+                `    last_modified: "2026-12-13T11:00:11Z"`,
+              ].join('\n')
+            ).join('\n');
+            fs.writeFileSync(
+              path.join(refsDir, 'eu-guidance.md'),
+              [
+                '---',
+                'okf_version: "0.3"',
+                'type: Reference',
+                'title: "EU Guidance Bundle"',
+                'status: stable',
+                'generated:',
+                '  by: "test-sync/1.0"',
+                '  at: "2026-12-13T11:05:00Z"',
+                'sources:',
+                sourcesYaml,
+                '---',
+                '# EU Guidance',
+                'Test body[^eu-doc-1].',
+                '',
+                '[^eu-doc-1]: EU Digital Strategy Guidance 1',
+                '',
+              ].join('\n'),
+              'utf-8'
+            );
+
+            const attemptsByUrl = new Map<string, number>();
+            driftReportP9af = await checkOkfBundleDrift(tmpP9afDir, {
+              concurrency: 6,
+              fetchImpl: (async (reqUrl: RequestInfo | URL) => {
+                const u = String(reqUrl);
+                activeSameHost++;
+                if (activeSameHost > maxConcurrentSameHost) {
+                  maxConcurrentSameHost = activeSameHost;
+                }
+                try {
+                  await new Promise((r) => setTimeout(r, 8));
+                  const prev = attemptsByUrl.get(u) ?? 0;
+                  attemptsByUrl.set(u, prev + 1);
+                  if (u.endsWith('/guidance-3') && prev === 0) {
+                    retried429Count++;
+                    return new Response('', {
+                      status: 429,
+                      headers: { 'retry-after': '1' },
+                    });
+                  }
+                  // Simulate CloudFront/Varnish cached Drupal page generated at 13:00:11Z (`etag: "1797166811"`)
+                  // served 18m35s later (`x-age: 1115`, `date: 13:18:46 GMT`)
+                  return new Response('<html><body>Guidance</body></html>', {
+                    status: 200,
+                    headers: {
+                      'content-type': 'text/html; charset=UTF-8',
+                      date: 'Sun, 13 Dec 2026 13:18:46 GMT',
+                      'last-modified': 'Sun, 13 Dec 2026 13:00:11 GMT',
+                      'x-age': '1115',
+                      etag: '"1797166811"',
+                    },
+                  });
+                } finally {
+                  activeSameHost--;
+                }
+              }) as typeof fetch,
+            });
+          } finally {
+            fs.rmSync(tmpP9afDir, { recursive: true, force: true });
+          }
+
+          assert(
+            statutoryEn.includes('Regulation EU 2024, 1689 Article 53, 2,') &&
+              statutoryEn.includes('Decision CFSP 2024, 28,') &&
+              statutoryEn.includes('Directive 2019, 790,') &&
+              statutoryEn.includes('Article 53, 1 D summary') &&
+              statutoryEn.includes('Article 51, 1 B,') &&
+              statutoryEn.includes('Article 53, 1 C to D,') &&
+              statutoryEn.includes('Article 50, 3 to 5,') &&
+              statutoryEn.includes('Article 5, 1 B-A and B-B,') &&
+              statutoryEn.includes('Annex III, 4,') &&
+              statutoryEn.includes('section 2.10, B 9,') &&
+              statutoryEn.includes('CELEX 02024R1689, 2026-07-27') &&
+              statutoryEn.includes('2026 to 2027') &&
+              statutoryEn.includes('f(x)') &&
+              statutoryEn.includes('70 decibels') &&
+              statutoryEn.includes('a 401(k) plan') &&
+              maxConcurrentSameHost <= 2 &&
+              retried429Count === 1 &&
+              driftReportP9af?.unchanged === 6 &&
+              driftReportP9af?.modified === 0 &&
+              driftReportP9af?.restricted === 0 &&
+              driftReportP9af?.items.every((it) => it.dynamicLastModified === true),
+            `P9.af normalizes statutory sub-clauses & act serials without corrupting f(x)/dB(A)/401(k) and enforces per-host drift concurrency + RFC 9111 Date-Age cache clock filtering (prosody=${JSON.stringify(statutoryEn)}, maxHost=${maxConcurrentSameHost}, retried429=${retried429Count}, drift=${JSON.stringify({ unchanged: driftReportP9af?.unchanged, modified: driftReportP9af?.modified, restricted: driftReportP9af?.restricted })})`
+          );
+        }
       }
     }
   }
