@@ -2,10 +2,10 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_REVISION, INTERACTIONS_API_URL, VOICES_API_URL } from './env.js';
-import { type InteractionUsageTelemetry, getApiKey, isRetryableError } from './client.js';
+import { GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_REVISION, INTERACTIONS_API_URL, VOICES_API_URL, resolveOksModelStack } from './env.js';
+import { type InteractionUsageTelemetry, executeWithRetryAndFallback, getApiKey, isRetryableError } from './client.js';
 import { type DecisionQuestionSpec, evaluateDecisions } from './decisions.js';
-import { detectMediaMimeAndExtension, extractNormalizedMono16PcmFromWav, parseWavMetadata, wrapPcm16InWavHeader } from './media.js';
+import { detectAbruptWavSpeechCutoff, detectMediaMimeAndExtension, extractNormalizedMono16PcmFromWav, parseWavMetadata, wrapPcm16InWavHeader } from './media.js';
 
 export interface NanoBananaImageRequestOptions {
   promptText: string;
@@ -530,7 +530,7 @@ export function computeVoiceLockFingerprint(input: {
     baseVoice: input.baseVoice.trim().toLowerCase(),
     languageCode: normLang,
     voiceDesignPrompt: input.voiceDesignPrompt.trim().replace(/\s+/g, ' '),
-    ...(isNonEnglishPrebuilt ? { nativeSampleConditioning: 'v3-lexical-vocal-qa' } : {}),
+    ...(isNonEnglishPrebuilt ? { nativeSampleConditioning: 'v4-pcm-lexical-qa' } : {}),
   });
   return crypto.createHash('sha256').update(canonical).digest('hex').slice(0, 16);
 }
@@ -616,6 +616,84 @@ export function evaluateVoiceLockQaAnswers(
 }
 
 /**
+ * Blind verbatim lexical & sentence-completion verification on a `/v1beta/voices` (`CreateVoice`)
+ * `sample_audio` conditioning clip (`~1,400–2,200` tokens once per workspace voice lock via
+ * `stack.standardModel` `LOW`). Catches invented gibberish pseudo-words and mid-word ending cutoffs
+ * that coarse `0`-output-token audio classifiers can miss.
+ */
+export async function verifyVoiceLockSampleLexicalIntegrity(options: {
+  sampleAudioBuffer: Buffer;
+  languageCode: string;
+  workspaceRoot?: string;
+}): Promise<{
+  accepted: boolean;
+  transcript: string;
+  hasInventedOrGarbledWords: boolean;
+  isCutOffMidWordAtEnd: boolean;
+  usage: InteractionUsageTelemetry;
+}> {
+  const stack = resolveOksModelStack({ workspaceRoot: options.workspaceRoot });
+  const lang = String(options.languageCode || '').trim();
+  const { result } = await executeWithRetryAndFallback(
+    {
+      model: stack.standardModel,
+      steps: [
+        {
+          type: 'user_input',
+          content: [
+            {
+              type: 'audio',
+              mime_type: 'audio/wav',
+              data: options.sampleAudioBuffer.toString('base64'),
+            },
+            {
+              type: 'text',
+              text: `Target BCP-47 speech locale: ${lang}. Transcribe this voice-design reference audio strictly as pronounced (do NOT auto-correct non-existent gibberish pseudo-words or cut-off final words). Set matchesTargetLanguage=true if spoken intelligibly in ${lang}, hasInventedOrGarbledWords=true if the speaker utters any non-existent gibberish pseudo-words or garbled syllables that are not real words in ${lang}, and isCutOffMidWordAtEnd=true if the audio abruptly cuts off mid-word at the very end.`,
+            },
+          ],
+        },
+      ],
+      thinkingLevel: 'LOW',
+      maxOutputTokens: 1024,
+      outputFormat: 'json',
+      outputJsonSchema: {
+        type: 'object',
+        properties: {
+          transcript: { type: 'string' },
+          matchesTargetLanguage: { type: 'boolean' },
+          hasInventedOrGarbledWords: { type: 'boolean' },
+          isCutOffMidWordAtEnd: { type: 'boolean' },
+        },
+        required: [
+          'transcript',
+          'matchesTargetLanguage',
+          'hasInventedOrGarbledWords',
+          'isCutOffMidWordAtEnd',
+        ],
+      },
+      store: false,
+    },
+    1
+  );
+  const parsed = JSON.parse(result.text) as {
+    transcript?: string;
+    matchesTargetLanguage?: boolean;
+    hasInventedOrGarbledWords?: boolean;
+    isCutOffMidWordAtEnd?: boolean;
+  };
+  const matchesLang = parsed.matchesTargetLanguage !== false;
+  const hasInvented = Boolean(parsed.hasInventedOrGarbledWords);
+  const isCutOff = Boolean(parsed.isCutOffMidWordAtEnd);
+  return {
+    accepted: matchesLang && !hasInvented && !isCutOff,
+    transcript: String(parsed.transcript || '').trim(),
+    hasInventedOrGarbledWords: hasInvented,
+    isCutOffMidWordAtEnd: isCutOff,
+    usage: result.usage,
+  };
+}
+
+/**
  * Resolves or creates a persistent `/v1beta/voices` Voice Design persona cached in Layer 3
  * (`workspace/_config/voice_locks.json`), ensuring identical vocal timbre, regional dialect,
  * and room tone across every module in a run and across subsequent runs in the same workspace.
@@ -629,6 +707,7 @@ export async function ensureWorkspaceLockedVoice(options: {
   model?: string;
   samplePreviewOutPath?: string;
   verifySampleLanguage?: boolean;
+  verifySampleLexicalIntegrity?: boolean;
   workspaceRoot?: string;
   stageDir?: string;
 }): Promise<{
@@ -675,7 +754,8 @@ export async function ensureWorkspaceLockedVoice(options: {
   const isNonEnglishTarget =
     Boolean(options.languageCode) && !/^en(?:-|$)/i.test(String(options.languageCode).trim());
   const shouldGateSampleLang = Boolean(options.verifySampleLanguage && isNonEnglishTarget);
-  const maxGateAttempts = shouldGateSampleLang ? 3 : 1;
+  const shouldGateSamplePcm = Boolean(options.verifySampleLanguage || options.verifySampleLexicalIntegrity);
+  const maxGateAttempts = shouldGateSampleLang || shouldGateSamplePcm ? 3 : 1;
 
   const aggUsage: InteractionUsageTelemetry = {
     inputTokens: 0,
@@ -706,6 +786,17 @@ export async function ensureWorkspaceLockedVoice(options: {
       model: resolvedModel,
     });
     addUsage(created.usage);
+
+    if (shouldGateSamplePcm && created.sampleAudioBuffer && created.sampleAudioBuffer.length > 0) {
+      const tailStats = detectAbruptWavSpeechCutoff(created.sampleAudioBuffer);
+      if (tailStats.abruptCutoff) {
+        console.warn(
+          `[Voices API PCM Cutoff Gate]: Rejected voice "${created.id}" (attempt ${gateAttempt}/${maxGateAttempts}: sample_audio truncated mid-word at EOF, rms20=${tailStats.last20MsRms}, max20=${tailStats.last20MsMax}, quietMs=${tailStats.trailingQuietMs}) — deleting and ${gateAttempt < maxGateAttempts ? 'retrying' : 'falling back to prebuilt voice'}...`
+        );
+        await deleteStoredVoice(created.id);
+        continue;
+      }
+    }
 
     if (shouldGateSampleLang && created.sampleAudioBuffer && created.sampleAudioBuffer.length > 0) {
       try {
@@ -748,6 +839,36 @@ export async function ensureWorkspaceLockedVoice(options: {
         }
       } catch {
         // Non-blocking when Decision endpoint is unconfigured or unavailable
+      }
+    }
+
+    if (
+      options.verifySampleLexicalIntegrity &&
+      isNonEnglishTarget &&
+      created.sampleAudioBuffer &&
+      created.sampleAudioBuffer.length > 0
+    ) {
+      try {
+        const lexVerdict = await verifyVoiceLockSampleLexicalIntegrity({
+          sampleAudioBuffer: created.sampleAudioBuffer,
+          languageCode: options.languageCode,
+          workspaceRoot: options.workspaceRoot,
+        });
+        addUsage(lexVerdict.usage);
+        if (!lexVerdict.accepted) {
+          const lexReason = lexVerdict.hasInventedOrGarbledWords
+            ? 'sample_audio uttered invented pseudo-words or garbled syllables'
+            : lexVerdict.isCutOffMidWordAtEnd
+              ? 'sample_audio cut off mid-word at sentence end'
+              : `sample_audio did not match "${options.languageCode}"`;
+          console.warn(
+            `[Voices API Lexical Gate]: Rejected voice "${created.id}" (attempt ${gateAttempt}/${maxGateAttempts}: ${lexReason}) — deleting and ${gateAttempt < maxGateAttempts ? 'retrying' : 'falling back to prebuilt voice'}...`
+          );
+          await deleteStoredVoice(created.id);
+          continue;
+        }
+      } catch {
+        // Non-blocking when generative audio QA endpoint is unmocked or unavailable
       }
     }
 
@@ -940,9 +1061,32 @@ export function ensureWavTrailingSilence(
 
   const missingFrames = requiredSilentFrames - trailingSilentFrames;
   if (missingFrames <= 0) return wavBuffer;
+
+  // Apply a gentle <= 8 ms raised-cosine boundary taper whenever raw synthesis terminates
+  // directly on a non-quiet frame (trailingSilentFrames === 0), preventing a hard-gate step click
+  // into the 180 ms digital room-tone cushion while remaining strictly idempotent on re-runs.
+  let outSourcePcm = pcmSlice;
+  if (trailingSilentFrames === 0 && totalFrames > 4) {
+    const taperFrames = Math.min(
+      Math.max(2, Math.round((meta.sampleRate * 8) / 1000)),
+      Math.floor(totalFrames / 4)
+    );
+    const copyPcm = Buffer.from(pcmSlice);
+    const taperStartFrame = totalFrames - taperFrames;
+    for (let k = 0; k < taperFrames; k++) {
+      const gain = 0.5 * (1 + Math.cos((Math.PI * (k + 1)) / (taperFrames + 1)));
+      const baseByte = (taperStartFrame + k) * frameBytes;
+      for (let ch = 0; ch < meta.channels; ch++) {
+        const rawSample = copyPcm.readInt16LE(baseByte + ch * 2);
+        copyPcm.writeInt16LE(Math.round(rawSample * gain), baseByte + ch * 2);
+      }
+    }
+    outSourcePcm = copyPcm;
+  }
+
   const padBytes = Buffer.alloc(missingFrames * frameBytes, 0);
   return wrapPcm16InWavHeader(
-    Buffer.concat([pcmSlice, padBytes]),
+    Buffer.concat([outSourcePcm, padBytes]),
     meta.sampleRate,
     meta.channels
   );
@@ -961,9 +1105,18 @@ export function buildTtsSegmentAudioQaSpec(input: {
 } {
   const lang = String(input.languageCode || '').trim();
   const transcript = String(input.expectedTranscript || '').trim();
+  const words = transcript.split(/\s+/).filter(Boolean);
+  const closingPhrase = words.slice(-6).join(' ');
+  const expectedFinalWord = (words[words.length - 1] || '').replace(/[^\p{L}\p{N}-]+$/gu, '');
+  const finalWordClause = expectedFinalWord
+    ? ` (especially the closing phrase "${closingPhrase}" and every syllable of the final word "${expectedFinalWord}")`
+    : '';
   return {
     contextText: [
       ...(lang ? [`Target IETF BCP-47 speech locale: ${lang}.`] : []),
+      ...(expectedFinalWord
+        ? [`Expected closing phrase and complete final word: "${closingPhrase}" -> final word: "${expectedFinalWord}".`]
+        : []),
       'Expected verbatim spoken transcript (speech must match from start to finish with zero extra trailing words and zero clipped endings):',
       `"""${transcript}"""`,
     ].join('\n'),
@@ -979,8 +1132,7 @@ export function buildTtsSegmentAudioQaSpec(input: {
       },
       has_clipped_or_truncated_speech: {
         type: 'noul',
-        instructions:
-          'Is the opening word or the final word/syllable of the expected verbatim transcript cut off, missing, or abruptly truncated before completing natural articulation?',
+        instructions: `Is the opening word or the final word/syllable of the expected verbatim transcript${finalWordClause} cut off, missing, or abruptly truncated before completing natural articulation?`,
         trueDescription:
           'The beginning or final word/syllable of the expected transcript is audibly clipped, missing, or cut off mid-word before completion.',
         falseDescription:
@@ -1500,7 +1652,9 @@ export async function generateFlashTtsAudioInteraction(
     store: Boolean(options.store),
   };
 
-  const synthesizeSingleLeafAttempt = async (): Promise<FlashTtsAudioResult> => {
+  const synthesizeSingleLeafAttempt = async (
+    applyTrailingSilence: boolean = true
+  ): Promise<FlashTtsAudioResult> => {
     let attempt = 0;
     let retriedTtsWithoutLang = false;
     while (true) {
@@ -1615,7 +1769,7 @@ export async function generateFlashTtsAudioInteraction(
           audioBuffer = wrapPcm16InWavHeader(audioBuffer, options.sampleRate || 24000, 1);
           detected = { mimeType: 'audio/wav', ext: '.wav' };
         }
-        if (detected.mimeType === 'audio/wav') {
+        if (applyTrailingSilence && detected.mimeType === 'audio/wav') {
           audioBuffer = ensureWavTrailingSilence(audioBuffer);
         }
 
@@ -1689,13 +1843,38 @@ export async function generateFlashTtsAudioInteraction(
   let bestDefectScore = Number.POSITIVE_INFINITY;
 
   for (let qaAttempt = 0; qaAttempt <= maxQaRetries; qaAttempt++) {
-    const candidate = await synthesizeSingleLeafAttempt();
+    // Evaluate raw pre-pad WAVs so zero-PCM room-tone padding never masks an abrupt mid-word EOF cut
+    const candidate = await synthesizeSingleLeafAttempt(false);
     totalTtsUsage.inputTokens += candidate.usage.inputTokens;
     totalTtsUsage.thoughtsTokens += candidate.usage.thoughtsTokens;
     totalTtsUsage.outputTokens += candidate.usage.outputTokens;
     totalTtsUsage.totalTokens += candidate.usage.totalTokens;
     for (const th of candidate.thoughts) {
       if (!allLeafThoughts.includes(th)) allLeafThoughts.push(th);
+    }
+
+    if (candidate.mimeType === 'audio/wav') {
+      const pcmTail = detectAbruptWavSpeechCutoff(candidate.audioBuffer);
+      if (pcmTail.abruptCutoff) {
+        qaEvaluated++;
+        wasFlagged = true;
+        if (1.0 < bestDefectScore || !bestCandidate) {
+          bestDefectScore = Math.min(bestDefectScore, 1.0);
+          bestCandidate = bestCandidate || candidate;
+        }
+        const pcmReason = `clipped=1.00(pcm_eof_rms=${pcmTail.last20MsRms},max=${pcmTail.last20MsMax})`;
+        if (qaAttempt < maxQaRetries) {
+          qaRetriesUsed++;
+          console.warn(
+            `[Stage 4 Audio QA]: Detected mid-word PCM cutoff in ${checkpointBase} (${pcmReason}) -> re-synthesizing segment (${qaRetriesUsed}/${maxQaRetries})...`
+          );
+          continue;
+        }
+        console.warn(
+          `[Stage 4 Audio QA]: Segment ${checkpointBase} remained abruptly clipped after ${maxQaRetries} retries (${pcmReason}) — keeping cleanest take (maxDefect=${bestDefectScore.toFixed(2)}).`
+        );
+        break;
+      }
     }
 
     try {
@@ -1747,8 +1926,16 @@ export async function generateFlashTtsAudioInteraction(
   }
 
   const chosen = bestCandidate!;
+  const finalizedBuffer =
+    chosen.mimeType === 'audio/wav' ? ensureWavTrailingSilence(chosen.audioBuffer) : chosen.audioBuffer;
+  const finalizedMeta =
+    chosen.mimeType === 'audio/wav' ? parseWavMetadata(finalizedBuffer) : undefined;
   return {
     ...chosen,
+    audioBuffer: finalizedBuffer,
+    ...(finalizedMeta && finalizedMeta.durationSeconds > 0
+      ? { durationSeconds: finalizedMeta.durationSeconds }
+      : {}),
     thoughts: allLeafThoughts,
     usage: totalTtsUsage,
     ...(qaEvaluated > 0

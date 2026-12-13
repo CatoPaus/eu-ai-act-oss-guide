@@ -1985,6 +1985,7 @@ export async function runStage4Flow(input: {
           `voice_reference_${primaryVoice.toLowerCase()}.wav`
         ),
         verifySampleLanguage: true,
+        verifySampleLexicalIntegrity: contract.audioQa !== false,
         workspaceRoot: workspacePath,
         stageDir: stage4Dir,
       });
@@ -2025,6 +2026,7 @@ export async function runStage4Flow(input: {
           `voice_reference_${secondaryVoice.toLowerCase()}.wav`
         ),
         verifySampleLanguage: true,
+        verifySampleLexicalIntegrity: contract.audioQa !== false,
         workspaceRoot: workspacePath,
         stageDir: stage4Dir,
       });

@@ -4,7 +4,7 @@ import * as os from 'os';
 import { execFileSync, spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
-import { DECISIONS_API_URL, DEFAULT_EN_UI_LOCALE, DEFAULT_ICM_LOCALE, DEFAULT_LOCKED_VOICE_VERBATIM_STYLE, DEFAULT_WAV_TRAILING_SILENCE_MS, FLASH_TTS_TERMINAL_PAUSE_TAG, GEMINI_4_CARBON_MODEL, GEMINI_4_HYDROGEN_MODEL, GEMINI_4_NEON_MODEL, GEMINI_DECISION_MODEL, GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_URL, type IcmLocalePack, MAX_TTS_CHARS_PER_CALL, VOICES_API_URL, buildGoogleDecisionsRequestBody, buildInteractionInputSteps, buildJevDecisionsRequestBody, buildOpenAiDecisionsRequestBody, buildTtsSegmentAudioQaSpec, buildVoiceLockQaSpec, clampThinkingLevelForModel, computeVoiceLockFingerprint, condenseVoiceDesignPromptForRetry, createPromptedVoice, deleteStoredVoice, detectMediaMimeAndExtension, ensureFlashTtsTerminalPauseTag, ensureWavTrailingSilence, ensureWorkspaceLockedVoice, evaluateDecisions, evaluateTtsSegmentAudioQaAnswers, evaluateVoiceLockQaAnswers, generateFlashTtsAudioInteraction, getPrebuiltStudioVoiceProfile, inferBcp47LanguageCode, isCustomVoiceId, isPrebuiltStudioVoiceName, loadDotEnvIfExists, loadStagePromptContract, loadWorkspaceLocale, mergeIcmLocalePack, normalizeDecisionAnswers, normalizeGemini4ModelId, parseWavMetadata, prepareFlashTtsLeafTranscript, renderPromptTemplate, resampleWav16BitMono, resolveOksModelStack, resolveWorkspaceLocalePath, routeStageComputeWithDecision, saveWorkspaceLocale, selectGemini4TierModel, splitTtsTranscriptIntoSafeChunks, streamGemini4Interaction, supportsMidConversationSystemInput, sanitizeStyleForLockedVoice, unwrapUtteranceFinalParenthetical, wrapPcm16InWavHeader } from '../interactions/index.js';
+import { DECISIONS_API_URL, DEFAULT_EN_UI_LOCALE, DEFAULT_ICM_LOCALE, DEFAULT_LOCKED_VOICE_VERBATIM_STYLE, DEFAULT_WAV_TRAILING_SILENCE_MS, FLASH_TTS_TERMINAL_PAUSE_TAG, GEMINI_4_CARBON_MODEL, GEMINI_4_HYDROGEN_MODEL, GEMINI_4_NEON_MODEL, GEMINI_DECISION_MODEL, GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_URL, type IcmLocalePack, MAX_TTS_CHARS_PER_CALL, VOICES_API_URL, buildGoogleDecisionsRequestBody, buildInteractionInputSteps, buildJevDecisionsRequestBody, buildOpenAiDecisionsRequestBody, buildTtsSegmentAudioQaSpec, buildVoiceLockQaSpec, clampThinkingLevelForModel, computeVoiceLockFingerprint, condenseVoiceDesignPromptForRetry, createPromptedVoice, deleteStoredVoice, detectAbruptWavSpeechCutoff, detectMediaMimeAndExtension, ensureFlashTtsTerminalPauseTag, ensureWavTrailingSilence, ensureWorkspaceLockedVoice, evaluateDecisions, evaluateTtsSegmentAudioQaAnswers, evaluateVoiceLockQaAnswers, generateFlashTtsAudioInteraction, getPrebuiltStudioVoiceProfile, inferBcp47LanguageCode, isCustomVoiceId, isPrebuiltStudioVoiceName, loadDotEnvIfExists, loadStagePromptContract, loadWorkspaceLocale, mergeIcmLocalePack, normalizeDecisionAnswers, normalizeGemini4ModelId, parseWavMetadata, prepareFlashTtsLeafTranscript, renderPromptTemplate, resampleWav16BitMono, resolveOksModelStack, resolveWorkspaceLocalePath, routeStageComputeWithDecision, saveWorkspaceLocale, selectGemini4TierModel, splitTtsTranscriptIntoSafeChunks, streamGemini4Interaction, supportsMidConversationSystemInput, sanitizeStyleForLockedVoice, unwrapUtteranceFinalParenthetical, verifyVoiceLockSampleLexicalIntegrity, wrapPcm16InWavHeader } from '../interactions/index.js';
 import { type OkfAdjudicationItem, appendBundleLog, applyIntermissionAdjudications, cleanGroundingLinks, curateOkfSources, decodeHtmlEntities, enrichBareDomainSourceTitle, extractHtmlModifiedFromSnippet, extractHtmlTitleFromSnippet, extractIntermissionAdjudications, extractPdfModifiedFromLatin1, findTrailingRelatedConceptsHeadingIndex, formatSourceUrlMiddleEllipsis, generateSourceSlugId, getCanonicalSourceDedupeKeys, getOkfTrustTier, healOrphanOkfFootnotes, inferSourceMimeTypeFromUrl, injectBidirectionalBundleLinks, inspectReferenceExtractionIntegrity, inspectSourceDomainProvenance, isDynamicClockEchoLastModified, isInternalConceptLinkBullet, isLowSignalGroundingUrl, isMultiRecordArchiveUrl, isOkfBlank, isOkfStale, isOkfStatusCurrent, isPdfBlockedByBrowserCsp, mergeConceptDocuments, mergeStage1PublicGapAddendum, normalizeCanonicalSourceUrl, normalizeHttpMimeType, normalizeOkfActor, normalizeOkfSources, normalizeOkfTags, parseOkfDocument, parseOkfTimestampMs, parsePdfDateToIso, regenerateBundleIndexes, resolveRedirect, sanitizeDominantScriptBpeOutliers, serializeOkfDocument, shouldUpgradeSourceTitle, stripTrailingEmptyCitationSection, stripTrailingPortalViewChrome, syncRunToBundle, transliterateNordicAscii, truncateSlugAtWordBoundary, validateOkfBundle } from '../okf/index.js';
 import { OKF_VIZ_CSS, OKF_VIZ_JS, detectIcmDomainMode, detectIcmLanguage, generateBundleVisualization, walkBundleConcepts } from '../viz/index.js';
 import { A2UI_BASIC_CATALOG_ID, A2UI_ICM_CATALOG_ID, A2UI_PING_PONG_MAX_HEADER_SIZE, A2UI_STUDIO_CSS, A2UI_STUDIO_JS, type A2uiEnvelopeMessage, type A2uiUpdateComponentsMessage, type A2uiUpdateDataModelMessage, DEFAULT_MAX_ARTIFACT_AUDIO_BYTES, DEFAULT_TARGET_ARTIFACT_HTML_BYTES, cleanChecklistLabel, closeActiveA2uiPingPongListener, extractChecklistGroupsFromMarkdown, extractDiagramsFromMarkdown, generateA2uiSurface, hasAntigravityBrowserCapability, isAllowedA2uiMediaUrl, normalizeStage2ForA2ui, setJsonPointer, startA2uiPingPongListener, syncA2uiToArtifactDir, validateA2uiSurfaceMessages } from '../a2ui/index.js';
@@ -15365,6 +15365,234 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
             postMetaP9ad.stage4Telemetry?.audioQa?.retriedSlots?.includes('overview'),
           `P9.ad enforces per-turn Stage 4 Audio QA auto-retry, 3-check Voice Lock QA, and 6 language-neutral Layer 3 prosody rules across server & client (srvNb=${JSON.stringify(srvP9adNb)}, cliNb=${JSON.stringify(cliP9adNb)}, srvEn=${JSON.stringify(srvP9adEn)}, abbrevs=${JSON.stringify(p9adAbbrevs)}, meta=${JSON.stringify(postMetaP9ad.stage4Telemetry)})`
         );
+
+        // Phase P9.ae: Deterministic PCM Mid-Speech Cutoff Gate (`detectAbruptWavSpeechCutoff`),
+        // raised-cosine boundary taper in `ensureWavTrailingSilence`, raw pre-pad `04_audio_qa`
+        // evaluation order, and 3-stage Voice-Lock Conditioning Gate (`v4-pcm-lexical-qa`)
+        {
+          // 1. Construct a 100 ms (2400 frames @ 24 kHz) waveform abruptly cut off mid-phonation (amp ~3200)
+          const cutFrames = 2400;
+          const cutPcm = Buffer.alloc(cutFrames * 2);
+          for (let i = 0; i < cutFrames; i++) {
+            cutPcm.writeInt16LE(Math.round(3200 * Math.sin((2 * Math.PI * 220 * i) / 24000)), i * 2);
+          }
+          const abruptWav = wrapPcm16InWavHeader(cutPcm, 24000, 1);
+          const abruptStats = detectAbruptWavSpeechCutoff(abruptWav);
+
+          // 2. Construct a naturally decaying speech tail (50 ms syllable release decaying to <= 120 in final 20 ms)
+          const cleanPcm = Buffer.alloc(cutFrames * 2);
+          for (let i = 0; i < cutFrames; i++) {
+            const env = i < 1200 ? 1 : Math.max(0.02, 1 - (i - 1200) / 1000);
+            cleanPcm.writeInt16LE(
+              Math.round(2800 * env * Math.sin((2 * Math.PI * 220 * i) / 24000)),
+              i * 2
+            );
+          }
+          const decayedWav = wrapPcm16InWavHeader(cleanPcm, 24000, 1);
+          const decayedStats = detectAbruptWavSpeechCutoff(decayedWav);
+
+          // 3. Verify raised-cosine boundary taper & strict byte idempotence in `ensureWavTrailingSilence`
+          const nonQuietEndPcm = Buffer.alloc(1000 * 2);
+          for (let i = 0; i < 1000; i++) nonQuietEndPcm.writeInt16LE(420, i * 2);
+          const nonQuietEndWav = wrapPcm16InWavHeader(nonQuietEndPcm, 24000, 1);
+          const taperedOnce = ensureWavTrailingSilence(nonQuietEndWav, 180);
+          const taperedTwice = ensureWavTrailingSilence(taperedOnce, 180);
+          const taperedMeta = parseWavMetadata(taperedOnce);
+          const lastPrePadSample = taperedOnce.readInt16LE(taperedMeta.dataOffset + 999 * 2);
+          const midTaperSample = taperedOnce.readInt16LE(taperedMeta.dataOffset + 900 * 2);
+
+          // 4. Verify `buildTtsSegmentAudioQaSpec` explicitly highlights expected closing phrase & final word
+          const p9aeQaSpec = buildTtsSegmentAudioQaSpec({
+            expectedTranscript:
+              'Sett opp en enkel rutine for ukentlig foreldreinformasjon i neste foreldreundersøkelse.',
+            languageCode: 'nb-NO',
+          });
+
+          // 5. Verify 3-stage `ensureWorkspaceLockedVoice`:
+          //    Attempt 1 -> abruptly PCM-truncated `sample_audio` (rejected at 0 decision/LLM tokens & deleted)
+          //    Attempt 2 -> passes PCM + Decision QA, fails lexical QA (`hasInventedOrGarbledWords: true` -> deleted)
+          //    Attempt 3 -> passes all 3 gates -> locked!
+          const tmpP9aeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'icm-p9ae-'));
+          const origFetchP9ae = globalThis.fetch;
+          const origKeyP9ae = process.env.GEMINI_API_KEY;
+          process.env.GEMINI_API_KEY = 'test-p9ae-key';
+          let createCallsP9ae = 0;
+          let decisionCallsP9ae = 0;
+          let lexicalCallsP9ae = 0;
+          const deletedVoicesP9ae: string[] = [];
+          let lockedResP9ae: Awaited<ReturnType<typeof ensureWorkspaceLockedVoice>> | undefined;
+          let pcmRetryTtsCalls = 0;
+          let pcmRetryDecisionCalls = 0;
+          let pcmRetryRes: Awaited<ReturnType<typeof generateFlashTtsAudioInteraction>> | undefined;
+
+          try {
+            globalThis.fetch = (async (reqUrl: RequestInfo | URL, reqInit?: RequestInit) => {
+              const u = String(reqUrl);
+              const m = (reqInit?.method || 'GET').toUpperCase();
+              if (u === VOICES_API_URL && m === 'POST') {
+                createCallsP9ae++;
+                const vid = `voice_p9ae_try${createCallsP9ae}`;
+                const sampleBuf = createCallsP9ae === 1 ? abruptWav : decayedWav;
+                return new Response(
+                  JSON.stringify({
+                    id: vid,
+                    display_name: 'Charon (nb-NO Studio Lock)',
+                    language_code: 'nb-NO',
+                    sample_audio: { mime_type: 'audio/wav', data: sampleBuf.toString('base64') },
+                    usage: { total_input_tokens: 80, total_output_tokens: 60, total_tokens: 140 },
+                  }),
+                  { status: 200, headers: { 'content-type': 'application/json' } }
+                );
+              }
+              if (u.startsWith(`${VOICES_API_URL}/voice_p9ae_`) && m === 'DELETE') {
+                deletedVoicesP9ae.push(u.slice(VOICES_API_URL.length + 1));
+                return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+              }
+              if (u === DECISIONS_API_URL && m === 'POST') {
+                decisionCallsP9ae++;
+                return new Response(
+                  JSON.stringify({
+                    model: GEMINI_DECISION_MODEL,
+                    answers: {
+                      matchesTargetLanguage: { noul: 0.96 },
+                      matchesRequestedDialectAndStandard: { noul: 0.92 },
+                      hasCleanLexicalAndVocalFidelity: { noul: 0.91 },
+                    },
+                    usage: { total_input_tokens: 90, total_output_tokens: 0, total_tokens: 90 },
+                  }),
+                  { status: 200, headers: { 'content-type': 'application/json' } }
+                );
+              }
+              if (u === INTERACTIONS_API_URL && m === 'POST') {
+                lexicalCallsP9ae++;
+                const isGibberishTry = lexicalCallsP9ae === 1;
+                const jsonPayload = JSON.stringify({
+                  transcript: isGibberishTry
+                    ? 'Det er intepunktene og konelurner som styrer.'
+                    : 'Det er en rolig og tydelig gjennomgang av alle punktene.',
+                  matchesTargetLanguage: true,
+                  hasInventedOrGarbledWords: isGibberishTry,
+                  isCutOffMidWordAtEnd: false,
+                });
+                const sseBody = [
+                  `data: ${JSON.stringify({
+                    event_type: 'interaction.complete',
+                    interaction: {
+                      id: `lex_p9ae_${lexicalCallsP9ae}`,
+                      status: 'completed',
+                      steps: [{ type: 'model_output', content: [{ type: 'text', text: jsonPayload }] }],
+                      usage: { total_input_tokens: 120, total_output_tokens: 30, total_tokens: 150 },
+                    },
+                  })}`,
+                  '',
+                ].join('\n\n');
+                return new Response(sseBody, {
+                  status: 200,
+                  headers: { 'content-type': 'text/event-stream' },
+                });
+              }
+              throw new Error(`Unexpected fetch in P9.ae VoiceLock: ${m} ${u}`);
+            }) as typeof fetch;
+
+            lockedResP9ae = await ensureWorkspaceLockedVoice({
+              locksFilePath: path.join(tmpP9aeDir, 'voice_locks.json'),
+              baseVoice: 'Charon',
+              languageCode: 'nb-NO',
+              voiceDesignPrompt: 'En rolig mannlig fagspesialist som snakker standard bokmål.',
+              verifySampleLanguage: true,
+              verifySampleLexicalIntegrity: true,
+              workspaceRoot: tmpP9aeDir,
+            });
+
+            // 6. Verify `generateFlashTtsAudioInteraction` evaluates raw pre-pad WAVs:
+            //    Attempt 1 returns `abruptWav` -> caught by 0-token PCM cutoff gate BEFORE Decision call -> retries!
+            //    Attempt 2 returns `decayedWav` -> passes PCM + Decision QA -> returned WITH 180 ms trailing silence!
+            globalThis.fetch = (async (reqUrl: RequestInfo | URL) => {
+              const u = String(reqUrl);
+              if (u === INTERACTIONS_API_URL) {
+                pcmRetryTtsCalls++;
+                const wavOut = pcmRetryTtsCalls === 1 ? abruptWav : decayedWav;
+                return new Response(
+                  JSON.stringify({
+                    id: `tts_p9ae_${pcmRetryTtsCalls}`,
+                    status: 'completed',
+                    steps: [
+                      {
+                        type: 'model_output',
+                        content: [{ type: 'audio', mime_type: 'audio/wav', data: wavOut.toString('base64') }],
+                      },
+                    ],
+                    usage: { total_input_tokens: 25, total_output_tokens: 55, total_tokens: 80 },
+                  }),
+                  { status: 200, headers: { 'content-type': 'application/json' } }
+                );
+              }
+              if (u === DECISIONS_API_URL) {
+                pcmRetryDecisionCalls++;
+                return new Response(
+                  JSON.stringify({
+                    model: GEMINI_DECISION_MODEL,
+                    answers: {
+                      has_unscripted_or_hallucinated_speech: { noul: 0.04 },
+                      has_clipped_or_truncated_speech: { noul: 0.02 },
+                      has_severe_vocal_glitch_or_mispronunciation: { noul: 0.03 },
+                    },
+                    usage: { total_input_tokens: 60, total_output_tokens: 0, total_tokens: 60 },
+                  }),
+                  { status: 200, headers: { 'content-type': 'application/json' } }
+                );
+              }
+              throw new Error(`Unexpected fetch in P9.ae TTS: ${u}`);
+            }) as typeof fetch;
+
+            pcmRetryRes = await generateFlashTtsAudioInteraction({
+              transcriptText: 'Kontroller oppdatert planperiode for gjeldende forvaltningsplan.',
+              voice: 'voice_p9ae_try3',
+              languageCode: 'nb-NO',
+              sampleRate: 24000,
+              audioQa: {
+                enabled: true,
+                slotId: 'module_04',
+                segmentIndex: 4,
+                maxQaRetries: 2,
+              },
+            });
+          } finally {
+            globalThis.fetch = origFetchP9ae;
+            if (origKeyP9ae === undefined) delete process.env.GEMINI_API_KEY;
+            else process.env.GEMINI_API_KEY = origKeyP9ae;
+            fs.rmSync(tmpP9aeDir, { recursive: true, force: true });
+          }
+
+          assert(
+            typeof verifyVoiceLockSampleLexicalIntegrity === 'function' &&
+              abruptStats.abruptCutoff === true &&
+              abruptStats.last20MsRms >= 2000 &&
+              decayedStats.abruptCutoff === false &&
+              Buffer.compare(taperedOnce, taperedTwice) === 0 &&
+              Math.abs(lastPrePadSample) < 10 &&
+              midTaperSample > 100 &&
+              midTaperSample < 420 &&
+              p9aeQaSpec.contextText.includes('final word: "foreldreundersøkelse"') &&
+              String(p9aeQaSpec.questions.has_clipped_or_truncated_speech?.instructions || '').includes(
+                '"foreldreundersøkelse"'
+              ) &&
+              createCallsP9ae === 3 &&
+              decisionCallsP9ae === 2 &&
+              lexicalCallsP9ae === 2 &&
+              deletedVoicesP9ae.join(',') === 'voice_p9ae_try1,voice_p9ae_try2' &&
+              lockedResP9ae?.voiceId === 'voice_p9ae_try3' &&
+              pcmRetryTtsCalls === 2 &&
+              pcmRetryDecisionCalls === 1 &&
+              pcmRetryRes?.qaTelemetry?.retriedSegments === 1 &&
+              pcmRetryRes?.qaTelemetry?.decisionTokens === 60 &&
+              Buffer.compare(
+                pcmRetryRes!.audioBuffer,
+                ensureWavTrailingSilence(pcmRetryRes!.audioBuffer, 180)
+              ) === 0,
+            `P9.ae enforces 0-token PCM mid-speech cutoff detection, raised-cosine boundary tapering, raw pre-pad 04_audio_qa order, and 3-stage Voice-Lock lexical/PCM gating (abrupt=${JSON.stringify(abruptStats)}, decayed=${JSON.stringify(decayedStats)}, deleted=${deletedVoicesP9ae.join(',')}, locked=${lockedResP9ae?.voiceId}, pcmRetryQa=${JSON.stringify(pcmRetryRes?.qaTelemetry)})`
+          );
+        }
       }
     }
   }

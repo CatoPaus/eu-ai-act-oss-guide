@@ -392,3 +392,85 @@ export function extractNormalizedMono16PcmFromWav(
 
   return { pcm: outPcm, sampleRate: outRate };
 }
+
+export interface WavSpeechTailAnalysis {
+  isWav: boolean;
+  trailingQuietMs: number;
+  last20MsRms: number;
+  last20MsMax: number;
+  abruptCutoff: boolean;
+}
+
+/**
+ * Zero-token, `< 0.1 ms` PCM DSP check for abrupt mid-phonation EOF truncation on unpadded
+ * 16-bit PCM RIFF/WAVE speech buffers (such as `/v1beta/voices` `CreateVoice` `sample_audio` clips
+ * or raw leaf TTS segments that hit an internal frame cap mid-syllable).
+ *
+ * Cleanly completed speech decays to low tail energy (`last20MsRms < 200`, `last20MsMax < 1000`,
+ * or `>= 4 ms` of `|sample| <= 250` release frames), whereas mid-phonation buffer cuts terminate
+ * directly inside high-energy voiced/fricative frames (`trailingQuietMs < 4`, `last20MsRms >= 350`,
+ * and `last20MsMax >= 1800`).
+ */
+export function detectAbruptWavSpeechCutoff(wavBuffer: Buffer): WavSpeechTailAnalysis {
+  const empty: WavSpeechTailAnalysis = {
+    isWav: false,
+    trailingQuietMs: 0,
+    last20MsRms: 0,
+    last20MsMax: 0,
+    abruptCutoff: false,
+  };
+  const meta = parseWavMetadata(wavBuffer);
+  if (
+    !meta.isWav ||
+    meta.audioFormat !== 1 ||
+    meta.bitsPerSample !== 16 ||
+    meta.sampleRate <= 0 ||
+    meta.channels <= 0
+  ) {
+    return empty;
+  }
+  const frameBytes = meta.channels * 2;
+  const totalFrames = Math.floor(meta.dataBytes / frameBytes);
+  if (totalFrames <= 0) {
+    return { ...empty, isWav: true };
+  }
+  const pcmSlice = wavBuffer.subarray(meta.dataOffset, meta.dataOffset + totalFrames * frameBytes);
+  const framePeakAt = (frameIdx: number): number => {
+    const base = frameIdx * frameBytes;
+    let peak = 0;
+    for (let ch = 0; ch < meta.channels; ch++) {
+      const v = Math.abs(pcmSlice.readInt16LE(base + ch * 2));
+      if (v > peak) peak = v;
+    }
+    return peak;
+  };
+
+  let trailingQuietFrames = 0;
+  for (let idx = totalFrames - 1; idx >= 0; idx--) {
+    if (framePeakAt(idx) <= 250) {
+      trailingQuietFrames++;
+    } else {
+      break;
+    }
+  }
+
+  const win20Frames = Math.max(1, Math.min(totalFrames, Math.round(meta.sampleRate * 0.02)));
+  let sumSq = 0;
+  let max20 = 0;
+  for (let idx = totalFrames - win20Frames; idx < totalFrames; idx++) {
+    const pk = framePeakAt(idx);
+    sumSq += pk * pk;
+    if (pk > max20) max20 = pk;
+  }
+  const last20MsRms = Math.round(Math.sqrt(sumSq / win20Frames));
+  const trailingQuietMs = Number(((trailingQuietFrames / meta.sampleRate) * 1000).toFixed(2));
+  const abruptCutoff = trailingQuietMs < 4 && last20MsRms >= 350 && max20 >= 1800;
+
+  return {
+    isWav: true,
+    trailingQuietMs,
+    last20MsRms,
+    last20MsMax: max20,
+    abruptCutoff,
+  };
+}
