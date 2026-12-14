@@ -1,4 +1,14 @@
-# Open Knowledge Studio (`ICM` · `OKF v0.3` · `A2UI v1.0`)
+# EU AI Act Open-Source Software & Open-Weight GPAI Compliance Studio (`en-US`)
+
+> ### 🌐 Live Interactive Deployment
+> - **🚀 Interactive A2UI v1.0 Studio (Visuals + Audio + Quizzes + PDF Verifier):** [https://catopaus.github.io/eu-ai-act-oss-guide/](https://catopaus.github.io/eu-ai-act-oss-guide/)
+> - **🕸️ OKF v0.3 Compounding Provenance Graph:** [https://catopaus.github.io/eu-ai-act-oss-guide/viz.html](https://catopaus.github.io/eu-ai-act-oss-guide/viz.html)
+> - **🧬 Built Autonomously With:** [`CatoPaus/open-knowledge-studio`](https://github.com/CatoPaus/open-knowledge-studio) (`ICM` · `OKF v0.3` · `A2UI v1.0` · `0` runtime npm dependencies)
+
+Autonomous **OKF v0.3 + A2UI v1.0** legal-engineering compliance studio for **Open-Source Software (`Art. 2(12)`)**, **Value-Chain Carve-Outs (`Art. 25(4)`)**, and **Open-Weight GPAI Models (`Arts. 51–55`)** under **Regulation (EU) 2024/1689**, Digital Omnibus **Regulation (EU) 2026/1744**, European Commission GPAI Guidelines **`C(2025) 5045 final`** (`1/3` training-compute fine-tuning threshold & monetization boundaries), and **`OSAID 1.0`**. Grounded in **19 live-verified primary EU & OSI sources** with **5 text-free `16:9` illustrations**, **13.7 minutes of dual-voice (`en-US`) studio narration**, and **47-node decision-tree flowcharts**.
+
+---
+## Underlying Engine — Open Knowledge Studio (`ICM` · `OKF v0.3` · `A2UI v1.0`)
 
 **Open Knowledge Studio** (`open-knowledge-studio`) is a zero-dependency grounded research, compounding knowledge graph, and interactive surface engine built in TypeScript and Node.js. It unites three open architectural pillars on top of the **Google AI Interactions & Decisions APIs (`/v1beta/interactions` · `/v1beta/decisions`)** and the **Google Gemini 4 Tier Architecture (`gemini-4-hydrogen` · `gemini-4-neon` · `gemini-4-carbon` + `gemini-decision-1`)**—with **zero runtime `npm` dependencies** and **zero external AI orchestration framework bloat**:
 
@@ -17,6 +27,21 @@ flowchart LR
   S3 --> UI["A2UI v1.0 Offline Studio<br/>a2ui.html + viz.html"]
   S4 --> UI
 ```
+
+---
+
+## Live Public Showcases (Self-Contained `A2UI v1.0` + `OKF v0.3`)
+
+Explore four end-to-end knowledge studios generated autonomously from this template (zero hand-edited content, `100%` live-verified primary sources, text-free `16:9` illustrations, locked studio voice narration, interactive `FlowDiagram` ASTs, and zero-dependency ISO 32000-1 PDF source verification):
+
+| Domain & Locale | Live Interactive Studio (`A2UI v1.0`) | Live Provenance Graph (`OKF v0.3`) | Source Repository & Primary Registries |
+| :--- | :--- | :--- | :--- |
+| **Northern Lights CO₂ Terminal Øygarden** (`nb-NO` · Industrial CCS & STEM) | [🚀 Open Live Studio](https://catopaus.github.io/northern-lights-co2-terminal-oygarden/) | [🕸️ Knowledge Graph](https://catopaus.github.io/northern-lights-co2-terminal-oygarden/viz.html) | [`CatoPaus/northern-lights-co2-terminal-oygarden`](https://github.com/CatoPaus/northern-lights-co2-terminal-oygarden) — Lovdata, Brreg, Kartverket LiDAR, Havtil, Miljødirektoratet (`41` sources, `15.3 min` dual-voice audio) |
+| **Bryggen in Bergen — UNESCO World Heritage** (`nb-NO` · Cultural Heritage Law) | [🚀 Open Live Studio](https://catopaus.github.io/bryggen-bergen-kulturminne/) | [🕸️ Knowledge Graph](https://catopaus.github.io/bryggen-bergen-kulturminne/viz.html) | [`CatoPaus/bryggen-bergen-kulturminne`](https://github.com/CatoPaus/bryggen-bergen-kulturminne) — Lovdata (*Kulturminneloven*), Brreg, Kartverket LiDAR, Riksantikvaren (`52` sources, `18.0 min` studio audio) |
+| **EU AI Act Open-Source & GPAI Guide** (`en-US` · Supra-National Software Law) | [🚀 Open Live Studio](https://catopaus.github.io/eu-ai-act-oss-guide/) | [🕸️ Knowledge Graph](https://catopaus.github.io/eu-ai-act-oss-guide/viz.html) | [`CatoPaus/eu-ai-act-oss-guide`](https://github.com/CatoPaus/eu-ai-act-oss-guide) — EUR-Lex (`Regulation (EU) 2024/1689` & `2026/1744`), European Commission `C(2025) 5045`, OSI `OSAID 1.0` (`19` sources, `13.7 min` dual-voice audio) |
+| **Yosemite Valley Visitor & Backcountry Safety** (`en-US` · Federal Wilderness Safety) | [🚀 Open Live Studio](https://catopaus.github.io/yosemite-valley-safety/) | [🕸️ Knowledge Graph](https://catopaus.github.io/yosemite-valley-safety/viz.html) | [`CatoPaus/yosemite-valley-safety`](https://github.com/CatoPaus/yosemite-valley-safety) — `36 CFR`, NPS Superintendent's Compendium, USGS Pohono Gage, CDC, NWS (`54` sources, `10.5 min` dual-voice audio) |
+
+> **1-Click GitHub Pages Deployment Built In:** Every repository created from this template includes [`.github/workflows/pages.yml`](./.github/workflows/pages.yml). Once you push a completed run (`workspace/bundle/a2ui.html`) and set **Settings → Pages → Build and deployment → Source: GitHub Actions**, GitHub automatically serves your self-contained Studio at `/` (and Provenance Graph at `/viz.html`) with **zero duplicate megabytes in Git**.
 
 ---
 
