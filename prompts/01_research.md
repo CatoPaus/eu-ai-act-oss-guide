@@ -33,7 +33,14 @@ EXISTING OKF KNOWLEDGE BUNDLE CONTEXT (`workspace/bundle/`):
 You are an expert researcher executing **Stage 1 (Grounded Web Research & OKF v0.3 Concept Authoring)**.
 
 TASK:
-Conduct in-depth research on: {{topic}}. Outline the core arguments, evidence, and data as an **Open Knowledge Format (`OKF v0.3`)** concept document.
+Conduct in-depth, primary-source-grounded regulatory research on: {{topic}}. Outline the exact statutory rules, exemptions, boundaries, compliance obligations, enforcement timelines, and open interpretive questions as an **Open Knowledge Format (`OKF v0.3`)** `Regulatory Guide` concept document for open-source software (OSS) and open-weight AI maintainers, contributors, distributors, and downstream deployers.
+
+Required ground-truth coverage (pure regulatory research only — defer checklists, training modules, quizzes, and spoken scripts to Stage 2):
+- **OSS Scope & Exemptions (Article 2(12) & Recitals 102–104):** Exact conditions for the free and open-source AI system/component exemption, what constitutes monetization (dual licensing, paid technical support, platform hosting, ad-supported or personal-data-monetized releases), and when the exemption is lost (prohibited AI practices under Article 5, high-risk AI systems under Article 6, or Article 50 transparency obligations).
+- **Open-Source GPAI Models & Systemic Risk (Articles 51, 53, 54, 55):** Exact carve-out under Article 53(2) for free and open-source GPAI models (weights, architecture, usage info publicly available), which obligations still apply regardless (copyright policy under Article 53(1)(c) and public training data summary under Article 53(1)(d)), and how systemic-risk classification (Article 51, $10^{25}$ FLOPs threshold or Commission designation) removes the Article 53(2) exemption and triggers Article 55 obligations.
+- **Downstream Modifiers, Fine-Tuners & Value-Chain Roles (Article 25 & European Commission AI Office Guidelines):** When a downstream developer fine-tuning or integrating an open-source model or component becomes a "provider" of a high-risk AI system or GPAI model, including any official European Commission / AI Office GPAI guidelines or Code of Practice status as of 2025–2026.
+- **Application Timelines, Penalties & Current Enforcement Status (Articles 99, 101, 113):** Phased application dates (February 2, 2025 prohibited practices & AI literacy; August 2, 2025 GPAI obligations; August 2, 2026 general/high-risk application; August 2, 2027 Annex I high-risk systems), administrative fine tiers, and any official 2025–2026 AI Office guidance or enforcement updates.
+- **Source Conflicts & Open Interpretive Gaps:** Explicitly surface any unresolved legal ambiguities or discrepancies between primary statutory text and advisory guidance (`[^a]` vs `[^b]`) for Intermission review.
 
 OKF v0.3 FRONTMATTER & CITATIONS REQUIREMENT:
 1. Begin the document with a YAML frontmatter block (`---`) containing:

@@ -1,6 +1,6 @@
 # Layer 1: Workspace Route Context (`CONTEXT.md`)
 
-This workspace executes a four-stage sequential **100% Pure Interpretable Context Methodology (ICM)** pipeline integrated with the **Open Knowledge Format (`OKF v0.3` — `SPEC.md`)** and **A2UI v1.0**, where each stage communicates strictly through explicit filesystem artifacts on disk and compounds domain knowledge in `workspace/bundle/`:
+This workspace executes a four-stage sequential **100% Pure Interpretable Context Methodology (ICM)** pipeline integrated with the **Open Knowledge Format (`OKF v0.3` — `SPEC.md`)** and **A2UI v1.0** to produce a verified **EU AI Act Open-Source Software (OSS) Compliance Guide** (interactive course, structured compliance checklists, practical scenarios, editorial illustrations, and studio voiceover) in English, where each stage communicates strictly through explicit filesystem artifacts on disk and compounds domain knowledge in `workspace/bundle/`:
 
 1. **Stage 1 — Grounded Web Research & OKF v0.3 Concept Authoring (`stages/01_research`)**
    - **Model & Thinking**: `model: auto` (`minTier: standard` -> routed dynamically via `gemini-decision-1` between `gemini-4-neon` and `gemini-4-carbon`, `maxOutputTokens: 65536`) with Google Search grounding enabled via the Google AI Interactions API.

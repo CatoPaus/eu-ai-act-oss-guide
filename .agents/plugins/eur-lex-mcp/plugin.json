@@ -1,0 +1,8 @@
+{
+  "name": "eur-lex-mcp",
+  "displayName": "EUR-Lex Cellar Open Data MCP",
+  "description": "Zero-dependency Open Data MCP server and OKF v0.3 reference sync for EU legislation via the Publications Office of the European Union Cellar REST API (CELEX 32024R1689 — EU AI Act).",
+  "author": "eu-ai-act-oss-guide",
+  "homepage": "https://publications.europa.eu/resource/celex/32024R1689",
+  "repository": "https://github.com/CatoPaus/open-knowledge-studio"
+}
