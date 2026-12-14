@@ -14767,7 +14767,7 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
           srvNb.includes('437,6 kvadratmeter') &&
           srvNb.includes('5,5 kvadratmeter versus 5,7).') &&
           srvNb.includes('0,00 meter ved 34,99 meter over havet') &&
-          srvNb.includes('for eksempel 4,1 og cirka 5,5 ved -2,5 grader') &&
+          srvNb.includes('for eksempel 4,1 og cirka 5,5 ved minus 2,5 grader') &&
           srvNb.includes('14.09.2026') &&
           srvNb.includes('30.07.2027') &&
           srvNb.includes('klokken 16.30') &&
@@ -16129,6 +16129,168 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
               p9ahNo.includes('19. til 30. juli'),
             `P9.ah/ai extracts zero-dep PDF text without BDC/Type0 corruption, boots Studio DOM surface in VM cleanly, opens PDF Reader modal & copies URL via fallback, and polishes prosody (mounted=${mountedRootChildren}, verifyBtns=${verifyPdfButtonsRendered}, copied=${execCopiedCount}, modalText=${JSON.stringify(pdfModalTextAfterClick.slice(0, 80))})`
           );
+
+          // Phase P9.aj: STEM & Industrial Prosody (`MtCO₂/år`, `barg`, `-26 °C`, `MW`/`MWh`, `km`/`km²`),
+          // 4-digit 2000..2099 calendar year verbalization (`2028.` -> `to tusen og tjueåtte.`),
+          // line-initial ordinal date preservation (`25. august 2025`), slash-joined `gnr./bnr.`,
+          // multi-word `Meld. St.` & currency-followed `mrd.`/`mill.` abbreviation extraction, and `Oseberg A-plattformen` / `Fase 2-skipene` splitting
+          {
+            const p9ajNbLocale = mergeIcmLocalePack({
+              bcp47: 'nb-NO',
+              languageName: 'Norwegian Bokmål',
+              prosody: {
+                ...DEFAULT_ICM_LOCALE.prosody,
+                to: 'til',
+                or: 'eller',
+                minus: 'minus',
+                percent: 'prosent',
+                degreesCelsius: 'grader celsius',
+                squareMeters: 'kvadratmeter',
+                cubicMeters: 'kubikkmeter',
+                squareKilometers: 'kvadratkilometer',
+                kmPerS: 'kilometer per sekund',
+                meter: 'meter',
+                meters: 'meter',
+                per: 'per',
+                cardinalTensJoiner: '',
+                cardinalHundredJoiner: ' og ',
+                cardinalUnitBeforeTen: false,
+                cardinalsInflect: false,
+                cardinals: {
+                  '0': 'null',
+                  '1': 'en',
+                  '2': 'to',
+                  '3': 'tre',
+                  '4': 'fire',
+                  '5': 'fem',
+                  '6': 'seks',
+                  '7': 'sju',
+                  '8': 'åtte',
+                  '9': 'ni',
+                  '10': 'ti',
+                  '11': 'elleve',
+                  '12': 'tolv',
+                  '15': 'femten',
+                  '19': 'nitten',
+                  '20': 'tjue',
+                  '30': 'tretti',
+                  '40': 'førti',
+                  '50': 'femti',
+                  '60': 'seksti',
+                  '70': 'sytti',
+                  '80': 'åtti',
+                  '90': 'nitti',
+                  '100': 'hundre',
+                },
+                magnitudes: {
+                  ...DEFAULT_ICM_LOCALE.prosody.magnitudes,
+                  K: 'tusen',
+                  M: 'million',
+                  B: 'milliard',
+                },
+                unitSlashes: {
+                  ...DEFAULT_ICM_LOCALE.prosody.unitSlashes,
+                  t: 'tonn',
+                  yr: 'år',
+                  mw: 'megawatt',
+                  kw: 'kilowatt',
+                  mwh: 'megawattime',
+                  kwh: 'kilowattime',
+                },
+                abbreviations: {
+                  'gnr.': 'gårdsnummer',
+                  'bnr.': 'bruksnummer',
+                  'St.': 'Stortingsmelding',
+                  'mrd.': 'milliarder',
+                  'mill.': 'millioner',
+                },
+                divisions: ['kapittel', 'del', 'vedlegg'],
+              },
+            });
+
+            const p9ajText = [
+              '1. Kontroller ventilene på Oseberg A-plattformen og Fase 2-skipene ved 12-tommers rør.',
+              '25. august 2025 leverte anlegget ved -26 °C og 15 barg på gnr./bnr. 241/194 i Meld. St. 33 (2019–2020).',
+              'Kapasiteten øker fra 1,5 MtCO₂/år (37,5 Mt og 800 kt/år) til 5 Mt/år med 12 MW, 24 MWh, 110 km, 25 km², 7,5 mrd. NOK, 2025 tonn og drift i 2028–2029, innen andre halvår 2028.',
+            ].join('\n');
+            const p9ajOut = prepareTextForStudioTts(p9ajText, p9ajNbLocale, 'nb-NO');
+            const p9ajExtracted = extractAttestedDottedAbbreviations(
+              'I Meld. St. 33 (2019–2020) er rammen 7,5 mrd. NOK og 131 mill. EUR på gnr./bnr. 241/194.'
+            );
+
+            assert(
+              p9ajOut.startsWith('Kontroller ventilene') &&
+                p9ajOut.includes('Oseberg A plattformen') &&
+                p9ajOut.includes('Fase 2 skipene') &&
+                p9ajOut.includes('12-tommers rør') &&
+                p9ajOut.includes('\n25. august to tusen og tjuefem') &&
+                p9ajOut.includes('minus tjueseks grader celsius') &&
+                p9ajOut.includes('femten bar overtrykk') &&
+                p9ajOut.includes('gårdsnummer eller bruksnummer') &&
+                !p9ajOut.includes('Stortingsmelding 33') &&
+                p9ajOut.includes('to tusen og nitten til to tusen og tjue') &&
+                p9ajOut.includes('1,5 millioner tonn CO₂ per år') &&
+                p9ajOut.includes('37,5 millioner tonn') &&
+                p9ajOut.includes('800 tusen tonn per år') &&
+                p9ajOut.includes('5 millioner tonn per år') &&
+                p9ajOut.includes('tolv megawatt') &&
+                p9ajOut.includes('tjuefire megawattimer') &&
+                p9ajOut.includes('110 kilometer') &&
+                p9ajOut.includes('tjuefem kvadratkilometer') &&
+                p9ajOut.includes('7,5 milliarder NOK') &&
+                p9ajOut.includes('2025 tonn') &&
+                p9ajOut.includes('to tusen og tjueåtte til to tusen og tjueni') &&
+                p9ajOut.endsWith('innen andre halvår to tusen og tjueåtte.') &&
+                p9ajExtracted.includes('Meld. St.') &&
+                p9ajExtracted.includes('mrd.') &&
+                p9ajExtracted.includes('mill.') &&
+                p9ajExtracted.includes('gnr.'),
+              `P9.aj verbalizes 2000..2099 years, STEM/CCS units (MtCO₂/år, barg, -26 °C, MW, MWh, km, km²), slash-joined gnr./bnr., line-initial ordinal dates, and multi-word Meld. St. / mrd. / mill. abbreviations (out=${JSON.stringify(p9ajOut)}, extracted=${JSON.stringify(p9ajExtracted)})`
+            );
+
+            // Phase P9.ak: Tight quoted Mermaid inline edge labels (`-. "Fjernstyring".->`, `--"Flow"-->`, `=="Power"==>`),
+            // third-party `?ref=<domain>` / `hc_location` tracking parameter stripping,
+            // and Norwegian `2026-kroner`, cadastral `241/180`, registry `AVD RONG`, and Roman `kapittel VIII` / `kulturkriterium (iii)` prosody
+            const { parseMermaidFlowchartSpec } = await import('../a2ui/normalize.js');
+            const { stripTrackingQueryParameters } = await import('../okf/provenance.js');
+            const tightMermaid = parseMermaidFlowchartSpec(
+              [
+                'flowchart LR',
+                '  A["Kai 1 (Jetty 1)"] --"Flytende CO2"--> C["Prosess"]',
+                '  D["Sture kontrollrom (Equinor TSP)"] -. "Fjernstyring".-> C',
+                '  E["Oseberg A"] =="Kraft og fiber"==> C',
+              ].join('\n')
+            );
+            const cleanedRefDomain = stripTrackingQueryParameters(
+              'https://www.nps.gov/yose/getinvolved/sar_jobs.htm?ref=kycuong.com&hc_location=ufi'
+            );
+            const preservedGitRef = stripTrackingQueryParameters(
+              'https://api.example.org/repos/oks/contents/SPEC.md?ref=main'
+            );
+            const p9akProsody = prepareTextForStudioTts(
+              'NORTHERN LIGHTS JV DA AVD RONG på parcellene 241/180, 241/237 i 2026-kroner etter kapittel VIII og kulturkriterium (iii).',
+              p9ajNbLocale,
+              'nb-NO'
+            );
+            const tmNodes = tightMermaid?.nodes || [];
+            const tmEdges = tightMermaid?.edges || [];
+            assert(
+              tmNodes.length === 4 &&
+                tmEdges.length === 3 &&
+                tmNodes.some((n) => n.id === 'D') &&
+                tmEdges.some((e) => e.from === 'D' && e.to === 'C' && e.label === 'Fjernstyring' && e.dashed) &&
+                tmEdges.some((e) => e.from === 'A' && e.to === 'C' && e.label === 'Flytende CO2') &&
+                tmEdges.some((e) => e.from === 'E' && e.to === 'C' && e.label === 'Kraft og fiber') &&
+                cleanedRefDomain === 'https://www.nps.gov/yose/getinvolved/sar_jobs.htm' &&
+                preservedGitRef === 'https://api.example.org/repos/oks/contents/SPEC.md?ref=main' &&
+                p9akProsody.includes('NORTHERN LIGHTS JV DA avdeling RONG') &&
+                p9akProsody.includes('parcellene 241, 180, 241, 237') &&
+                p9akProsody.includes('i to tusen og tjueseks kroner') &&
+                p9akProsody.includes('kapittel åtte') &&
+                p9akProsody.includes('kulturkriterium tre'),
+              `P9.ak parses tight quoted Mermaid inline edges, strips ?ref=<domain> while keeping ?ref=main, and expands AVD / parcel slashes / 2026-kroner / Roman division-criterion numerals (mermaid=${JSON.stringify(tightMermaid)}, refClean=${cleanedRefDomain}, prosody=${JSON.stringify(p9akProsody)})`
+            );
+          }
         }
       }
     }

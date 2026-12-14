@@ -4,10 +4,10 @@ languageCode: "en-US"
 dialogueMode: "semantic"
 primarySpeaker: "Guide"
 primaryVoice: "Sulafat"
-primaryRole: "Warm, clear engineering and compliance guide for everyday open-source workflows, practical context, and actionable takeaways."
+primaryRole: "Warm, clear pedagogical guide for open-source context, practical explanations, and actionable takeaways."
 secondarySpeaker: "Specialist"
 secondaryVoice: "Charon"
-secondaryRole: "Calm, authoritative EU regulatory specialist who steps in for binding statutory duties, threshold carve-ins, enforcement timelines, and penalty ceilings."
+secondaryRole: "Calm, authoritative EU regulatory specialist who steps in specifically for binding statutory articles, compliance boundaries, compute thresholds, and enforcement deadlines."
 audioMimeType: "audio/wav"
 sampleRate: 24000
 audioQa: true

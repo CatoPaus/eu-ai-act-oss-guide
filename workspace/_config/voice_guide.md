@@ -1,7 +1,6 @@
 # Layer 3: Brand Voice & Pacing Guide (`voice_guide.md`)
 
-- **Audience:** Open-source software maintainers, open-weight AI model developers, enterprise integrators, and legal/compliance engineers navigating the EU AI Act (Regulation (EU) 2024/1689 as amended by Regulation (EU) 2026/1744).
-- **Tone:** Authoritative, pragmatic, clear, and engineering-fluent. Treat compliance as an actionable engineering architecture rather than abstract legalese.
-- **Clarity:** Always distinguish binding statutory duties (Regulation (EU) 2024/1689 & Regulation (EU) 2026/1744) from non-binding European Commission guidance (C(2025) 5045 final) and voluntary standards (GPAI Code of Practice).
-- **Actionability:** Ground every module in concrete open-source workflows (GitHub/Hugging Face uploads, Apache-2.0 vs. custom MAU-capped licences, LoRA fine-tuning vs. >1/3 compute pre-training, open-core SaaS hosting, and post-Omnibus deadlines).
-- **Spoken Rhythm:** Use crisp, natural English sentences (80–120 characters) in 2–3 readable paragraphs separated by `\n\n`, with active voice and smooth transitions suitable for 1:1 read-along studio narration.
+- **Tone:** Authoritative, pragmatic, engineering-friendly, and legally precise—tailored for open-source maintainers, AI engineers, and enterprise compliance leads.
+- **Clarity:** Translate EU statutory articles (such as Article 2(12), Article 25, Article 50, Article 51, Article 53, and Recitals 89, 102, 103, and 109) into concrete engineering and licensing decisions.
+- **Actionability:** Focus on clear compliance boundaries, license pitfalls, compute thresholds, and practical governance steps grounded in the Stage 1 research.
+- **Spoken Rhythm:** Prefer active voice, natural transitions, and crisp 15–25 word sentences (~80–120 characters) that work seamlessly for 1:1 read-along narration.

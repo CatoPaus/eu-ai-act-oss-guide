@@ -1,3 +1,3 @@
 # Regulatory Guide
 
-* [EU AI Act Open-Source Software (OSS) & Open-Weight AI Compliance Guide](eu-ai-act-open-source-software-oss-open-weight.md) - Primary-source regulatory analysis of EU AI Act (Regulation (EU) 2024/1689, as amended by Regulation (EU) 2026/1744) open-source exemptions, monetisation disqualifiers, GPAI model obligations, downstream fine-tuning and value-chain rules, enforcement timelines, and open interpretive gaps.
+* [EU AI Act Open-Source Software (OSS) and Open-Model Regulatory Compliance Guide](eu-ai-act-open-source-software-oss-and-open.md) - Primary-source regulatory synthesis of Regulation (EU) 2024/1689 (as amended by Regulation (EU) 2026/1744) and official European Commission guidance governing free and open-source AI components, general-purpose AI models, value-chain role transitions, and phased enforcement through 2030.

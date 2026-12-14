@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "eur-lex-open-data": {
-      "command": "node",
-      "args": ["mcp/index.mjs"]
-    }
-  }
-}
