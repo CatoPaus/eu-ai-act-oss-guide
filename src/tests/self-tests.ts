@@ -16290,6 +16290,681 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
                 p9akProsody.includes('kulturkriterium tre'),
               `P9.ak parses tight quoted Mermaid inline edges, strips ?ref=<domain> while keeping ?ref=main, and expands AVD / parcel slashes / 2026-kroner / Roman division-criterion numerals (mermaid=${JSON.stringify(tightMermaid)}, refClean=${cleanedRefDomain}, prosody=${JSON.stringify(p9akProsody)})`
             );
+
+            // Phase P9.al: DP + Token-LCS character-span grounding (`span-grounding.ts`), W3C TextQuoteSelector / RFC 5147 / WICG `#:~:text=`,
+            // `cli:ingest` (`ingestCorpusToOkfBundle`) LangExtract `.jsonl` + local corpus bridge, and Studio `<mark>` grounded span auto-jump
+            const {
+              isBlankOrInvisibleSpan,
+              alignSpanToSource,
+              buildTextFragmentUrl,
+              auditOkfQuoteSpanGrounding,
+            } = await import('../okf/span-grounding.js');
+            const { ingestCorpusToOkfBundle } = await import('../pipeline/ingest.js');
+
+            const samplePagedSource = [
+              '[Page 1]',
+              'Northern Lights JV DA (org.nr. 976 673 824) opererer mottaks\u00ADterminalen i Øygarden kommune.',
+              '',
+              '[Page 2]',
+              'Fase 1 har en designkapasitet på 1,5 MtCO₂ per år, mens Fase 2 utvider lagringskapasiteten til minst 5,0 MtCO₂ per år innen 2028.',
+            ].join('\n');
+
+            const verbatimHit = alignSpanToSource(
+              'Fase 1 har en designkapasitet på 1.5 MtCO2 per år',
+              samplePagedSource,
+              { mode: 'verbatim' }
+            );
+            const softHyphenHit = alignSpanToSource(
+              'org.nr. 976673824 opererer mottaksterminalen i Øygarden',
+              samplePagedSource,
+              { mode: 'verbatim' }
+            );
+            const hallucinatedMiss = alignSpanToSource(
+              'Fase 3 utvider kapasiteten til 25,0 MtCO2 per år i Stavanger',
+              samplePagedSource,
+              { mode: 'verbatim' }
+            );
+            const claimEvidenceHit = alignSpanToSource(
+              'I Fase 2 økes lagringskapasiteten i Øygarden til 5,0 MtCO2 per år innen 2028.[^s1]',
+              samplePagedSource,
+              { mode: 'claim' }
+            );
+            const fragUrl = buildTextFragmentUrl(
+              'https://example.gov/report',
+              'Fase 1, Fase 2 - 5,0 MtCO2'
+            );
+            const preservedArchiveFragUrl = buildTextFragmentUrl(
+              'https://api.lovdata.no/v1/publicData/get/gjeldende-lover.tar.bz2#nl-19780609-050.xml',
+              'Kulturminneloven'
+            );
+
+            const quoteAuditDoc = parseOkfDocument(
+              [
+                '---',
+                'type: Research',
+                'title: Span Audit Check',
+                'status: draft',
+                'sources:',
+                '  - id: s1',
+                '    resource: urn:oks:source:ccs-doc',
+                '    x-quote: "designkapasitet på 1,5 MtCO₂ per år"',
+                '  - id: s2',
+                '    resource: urn:oks:source:ccs-doc',
+                '    x-quote: "totally fabricated quote absent from document"',
+                '---',
+                'Body claim.[^s1] Second claim.[^s2]',
+                '',
+                '[^s1]: Doc 1',
+                '[^s2]: Doc 2',
+              ].join('\n')
+            );
+            const quoteAudit = auditOkfQuoteSpanGrounding(quoteAuditDoc, {
+              'urn:oks:source:ccs-doc': samplePagedSource,
+            });
+
+            const p9alTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oks-p9al-'));
+            let lxIngestOk = false;
+            let localIngestModalHtml = '';
+            let localIngestMatchBadge = '';
+            try {
+              const wsDir = path.join(p9alTmp, 'workspace');
+              const bundleDir = path.join(wsDir, 'bundle');
+              fs.mkdirSync(path.join(bundleDir, 'references'), { recursive: true });
+              fs.writeFileSync(
+                path.join(bundleDir, 'index.md'),
+                '---\nokf_version: "0.3"\n---\n# Bundle Index\n',
+                'utf-8'
+              );
+
+              // 1. LangExtract .jsonl bridge (2 grounded + 1 hallucinated char_interval: null)
+              const lxJsonlPath = path.join(p9alTmp, 'extractions.jsonl');
+              const lxDoc = {
+                document_id: 'ccs-safety-spec',
+                title: 'CCS Terminal Pressure Specification',
+                text: samplePagedSource,
+                extractions: [
+                  {
+                    extraction_class: 'capacity',
+                    extraction_text: '1,5 MtCO₂ per år',
+                    char_interval: {
+                      start_pos: samplePagedSource.indexOf('1,5 MtCO₂ per år'),
+                      end_pos:
+                        samplePagedSource.indexOf('1,5 MtCO₂ per år') +
+                        '1,5 MtCO₂ per år'.length,
+                    },
+                    attributes: { phase: 1 },
+                  },
+                  {
+                    extraction_class: 'entity',
+                    extraction_text: '976 673 824',
+                    char_interval: {
+                      start_pos: samplePagedSource.indexOf('976 673 824'),
+                      end_pos:
+                        samplePagedSource.indexOf('976 673 824') + '976 673 824'.length,
+                    },
+                  },
+                  {
+                    extraction_class: 'hallucination',
+                    extraction_text: 'Unverified example from few-shot prompt',
+                    char_interval: null,
+                  },
+                ],
+              };
+              fs.writeFileSync(lxJsonlPath, JSON.stringify(lxDoc) + '\n', 'utf-8');
+
+              const lxRes = await ingestCorpusToOkfBundle({
+                inputPath: lxJsonlPath,
+                workspaceRoot: wsDir,
+                bundleRoot: bundleDir,
+              });
+
+              // 2. Local offline document deterministic span ingestion + A2UI Studio `<mark>` auto-jump
+              const localMdPath = path.join(p9alTmp, 'terminal_sop.txt');
+              fs.writeFileSync(localMdPath, samplePagedSource, 'utf-8');
+              const localRes = await ingestCorpusToOkfBundle({
+                inputPath: localMdPath,
+                workspaceRoot: wsDir,
+                bundleRoot: bundleDir,
+                title: 'Øygarden Terminal SOP',
+                slug: 'oygarden-terminal-sop',
+                offlineDeterministic: true,
+              });
+
+              const strictBundleCheck = validateOkfBundle(bundleDir, { strict: true });
+
+              // Build a minimal Stage 1 run citing `urn:oks:source:oygarden-terminal-sop` to verify Studio `<mark>` span highlight
+              const runId = 'span-highlight-run';
+              const s1Dir = path.join(wsDir, 'runs', runId, 'stages', '01_research', 'output');
+              fs.mkdirSync(s1Dir, { recursive: true });
+              fs.writeFileSync(
+                path.join(s1Dir, 'research_summary.md'),
+                [
+                  '---',
+                  'type: Research',
+                  'title: Span Highlight Run',
+                  'status: draft',
+                  'generated:',
+                  '  by: oks-test/1.0',
+                  '  at: "2026-12-15T08:00:00Z"',
+                  'sources:',
+                  '  - id: sop-1',
+                  '    resource: "urn:oks:source:oygarden-terminal-sop#char=113,240"',
+                  '    title: "Øygarden Terminal SOP (Page 2)"',
+                  '    mime_type: application/pdf',
+                  '---',
+                  '# Span Highlight Run',
+                  '',
+                  'Fase 2 utvider lagringskapasiteten til minst 5,0 MtCO₂ per år innen 2028.[^sop-1]',
+                  '',
+                  '[^sop-1]: Øygarden Terminal SOP (urn:oks:source:oygarden-terminal-sop#char=113,240)',
+                ].join('\n'),
+                'utf-8'
+              );
+
+              const surfRes = generateA2uiSurface(runId, {
+                workspaceRoot: wsDir,
+                bundleRoot: bundleDir,
+              });
+              const studioHtml = fs.readFileSync(surfRes.htmlOutputPath, 'utf-8');
+              const vmMod = await import('node:vm');
+              const scripts = Array.from(
+                studioHtml.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi),
+                (m) => m[1]
+              );
+              const verifyBtns: any[] = [];
+              const elsById: Record<string, any> = {};
+              const mkDomEl = (tag: string): any => {
+                const el: any = {
+                  tagName: tag.toUpperCase(),
+                  className: '',
+                  textContent: '',
+                  innerHTML: '',
+                  hidden: false,
+                  style: {},
+                  dataset: {},
+                  attributes: {} as Record<string, string>,
+                  children: [] as any[],
+                  _listeners: {} as Record<string, Function[]>,
+                  classList: {
+                    add() {},
+                    remove() {},
+                    toggle() {},
+                    contains() {
+                      return false;
+                    },
+                  },
+                  setAttribute(k: string, v: string) {
+                    this.attributes[k] = String(v);
+                  },
+                  getAttribute(k: string) {
+                    return this.attributes[k] ?? null;
+                  },
+                  removeAttribute(k: string) {
+                    delete this.attributes[k];
+                  },
+                  appendChild(c: any) {
+                    if (c) {
+                      this.children.push(c);
+                      c.parentNode = this;
+                      if (
+                        typeof c.className === 'string' &&
+                        c.className.includes('okf-verify-pdf-btn')
+                      ) {
+                        verifyBtns.push(c);
+                      }
+                    }
+                    return c;
+                  },
+                  replaceChildren(...kids: any[]) {
+                    this.children = kids;
+                  },
+                  removeChild(c: any) {
+                    const idx = this.children.indexOf(c);
+                    if (idx >= 0) this.children.splice(idx, 1);
+                    return c;
+                  },
+                  insertBefore(c: any) {
+                    this.children.push(c);
+                    return c;
+                  },
+                  addEventListener(ev: string, fn: Function) {
+                    this._listeners[ev] = this._listeners[ev] || [];
+                    this._listeners[ev].push(fn);
+                  },
+                  removeEventListener() {},
+                  click() {
+                    for (const fn of this._listeners.click || []) fn({ preventDefault() {}, stopPropagation() {} });
+                  },
+                  focus() {},
+                  select() {},
+                  scrollIntoView() {},
+                  querySelector() {
+                    return null;
+                  },
+                  querySelectorAll() {
+                    return [];
+                  },
+                  getBoundingClientRect() {
+                    return { top: 0, left: 0, width: 800, height: 600 };
+                  },
+                };
+                return el;
+              };
+              const docMock: any = {
+                documentElement: mkDomEl('html'),
+                head: mkDomEl('head'),
+                body: mkDomEl('body'),
+                createElement: mkDomEl,
+                createElementNS: (_ns: string, t: string) => mkDomEl(t),
+                createTextNode: (txt: string) => ({ nodeType: 3, textContent: String(txt) }),
+                createDocumentFragment: () => mkDomEl('frag'),
+                getElementById: (id: string) => elsById[id] || (elsById[id] = mkDomEl('div')),
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                addEventListener() {},
+                execCommand: () => true,
+              };
+              const winMock: any = {
+                document: docMock,
+                navigator: {},
+                location: { href: 'https://catopaus.github.io/test/', protocol: 'https:' },
+                localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+                matchMedia: () => ({ matches: false, addEventListener() {} }),
+                addEventListener() {},
+                requestAnimationFrame: (fn: Function) => fn(),
+                URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} },
+              };
+              winMock.window = winMock;
+              winMock.globalThis = winMock;
+              const ctx = vmMod.createContext({
+                window: winMock,
+                document: docMock,
+                navigator: winMock.navigator,
+                location: winMock.location,
+                localStorage: winMock.localStorage,
+                console,
+                setTimeout: (fn: Function) => {
+                  fn();
+                  return 1;
+                },
+                clearTimeout() {},
+                URL: winMock.URL,
+                Blob,
+                Uint8Array,
+                ArrayBuffer,
+                encodeURIComponent,
+                decodeURIComponent,
+                Math,
+                Date,
+                JSON,
+                Object,
+                Array,
+                String,
+                Number,
+                Boolean,
+                RegExp,
+                Map,
+                Set,
+                Promise,
+                Error,
+              });
+              for (const sc of scripts) vmMod.runInContext(sc, ctx);
+              if (verifyBtns.length > 0) {
+                verifyBtns[0].click();
+                localIngestModalHtml = String(elsById['a2ui-pdf-text-pane']?.innerHTML || '');
+                localIngestMatchBadge = String(elsById['a2ui-pdf-match-count']?.textContent || '');
+              }
+
+              lxIngestOk =
+                lxRes.mode === 'langextract-jsonl' &&
+                lxRes.totalCandidateExtractions === 3 &&
+                lxRes.groundedExtractions === 2 &&
+                lxRes.droppedUngroundedExtractions === 1 &&
+                localRes.mode === 'local-document-deterministic' &&
+                localRes.groundedExtractions >= 1 &&
+                strictBundleCheck.passed &&
+                strictBundleCheck.errors === 0 &&
+                strictBundleCheck.warnings === 0;
+            } finally {
+              fs.rmSync(p9alTmp, { recursive: true, force: true });
+            }
+
+            assert(
+              isBlankOrInvisibleSpan(' \u200B\uFEFF\u00AD\t ') &&
+                !isBlankOrInvisibleSpan('CO₂') &&
+                verbatimHit !== null &&
+                verbatimHit.pageNumber === 2 &&
+                verbatimHit.exactText === 'Fase 1 har en designkapasitet på 1,5 MtCO₂ per år' &&
+                verbatimHit.rfc5147Fragment.startsWith('char=') &&
+                verbatimHit.quoteSelector.type === 'TextQuoteSelector' &&
+                softHyphenHit !== null &&
+                softHyphenHit.pageNumber === 1 &&
+                hallucinatedMiss === null &&
+                claimEvidenceHit !== null &&
+                claimEvidenceHit.pageNumber === 2 &&
+                claimEvidenceHit.exactText.includes('5,0 MtCO₂ per år') &&
+                fragUrl.includes('#:~:text=') &&
+                fragUrl.includes('%2C') &&
+                fragUrl.includes('%2D') &&
+                preservedArchiveFragUrl.endsWith('#nl-19780609-050.xml') &&
+                quoteAudit.checkedCount === 2 &&
+                quoteAudit.groundedCount === 1 &&
+                quoteAudit.ungroundedCount === 1 &&
+                lxIngestOk &&
+                localIngestModalHtml.includes('a2ui-pdf-span-grounded') &&
+                localIngestModalHtml.includes('5,0 MtCO₂ per år') &&
+                localIngestMatchBadge.includes('Page 2'),
+              `P9.al aligns exact/fuzzy/claim spans with [Page N] + W3C selectors, drops charInterval===null hallucinations, bridges LangExtract .jsonl + local documents into strict OKF v0.3 references, and highlights grounded <mark> spans in Studio (verbatim=${JSON.stringify(verbatimHit)}, softHyphen=${JSON.stringify(softHyphenHit)}, lxOk=${lxIngestOk}, badge=${JSON.stringify(localIngestMatchBadge)})`
+            );
+
+            // Phase P9.am: 3-Layer Enterprise-Safe Stage 3 Visual Grounding:
+            // 1. Text-free `FlowDiagram` spatial topology (`buildTextFreeTopologyVisualGuidance`),
+            // 2. Span-grounded physical/PDF facts (`extractSpanGroundedVisualFactsForSlot`),
+            // 3. Hard open-license / first-party firewall (`verifyVisualReferenceLicense`) + Studio `<figcaption>` attribution
+            const {
+              verifyVisualReferenceLicense,
+              buildTextFreeTopologyVisualGuidance,
+              extractSpanGroundedVisualFactsForSlot,
+            } = await import('../pipeline/stages-multimodal.js');
+
+            const licPd = verifyVisualReferenceLicense({
+              file: 'usgs.png',
+              license: 'US-Gov-PD',
+              author: 'USGS',
+              title: 'Valley Topographic Relief',
+            });
+            const licCcByOk = verifyVisualReferenceLicense({
+              file: 'map.png',
+              license: 'NLOD-2.0',
+              author: 'Kartverket',
+              title: 'Coastal Elevation Map',
+              sourceUrl: 'https://www.kartverket.no/map',
+            });
+            const licFirstPartyOk = verifyVisualReferenceLicense({
+              file: 'cad.png',
+              license: 'first-party',
+              owner: 'Terminal Engineering Team',
+              title: 'Jetty CAD Layout',
+            });
+            const licCcByMissingAuthor = verifyVisualReferenceLicense({
+              file: 'map.png',
+              license: 'CC-BY-4.0',
+              sourceUrl: 'https://example.org/img',
+            });
+            const licNoDerivBlocked = verifyVisualReferenceLicense({
+              file: 'photo.jpg',
+              license: 'CC-BY-ND-4.0',
+              author: 'Photographer',
+              sourceUrl: 'https://example.org/photo',
+            });
+            const licNonCommBlocked = verifyVisualReferenceLicense({
+              file: 'photo.jpg',
+              license: 'CC-BY-NC-4.0',
+              author: 'Photographer',
+              sourceUrl: 'https://example.org/photo',
+            });
+            const licUnlabeledBlocked = verifyVisualReferenceLicense({
+              file: 'scraped.jpg',
+            });
+            const licArtistImitationBlocked = verifyVisualReferenceLicense({
+              file: 'art.png',
+              license: 'CC0-1.0',
+              notes: 'Render in the style of a living illustrator',
+            });
+
+            const topoGuidance = buildTextFreeTopologyVisualGuidance({
+              direction: 'LR',
+              nodes: [
+                { id: 'J', title: 'Import Jetty (org.nr. 976673824)' },
+                { id: 'T', title: '12 Buffer Storage Tanks' },
+                { id: 'P', title: 'Subsea Pipeline (§ 14)' },
+              ],
+              edges: [
+                { from: 'J', to: 'T', label: 'Liquid CO2' },
+                { from: 'T', to: 'P', label: 'Export' },
+              ],
+            });
+
+            const slotVisualFacts = extractSpanGroundedVisualFactsForSlot({
+              slotQuery: 'Import jetty ship and buffer storage pressure at terminal',
+              sourceCorpusTexts: [
+                '[Page 4]\nOne dedicated ship per capture site carrying 7,500 m³ of LCO₂ at 13–15 barg pressure alongside the import jetty and 12 onshore buffer tanks.',
+              ],
+            });
+
+            // End-to-end Stage 3 dry-run verifying topology + PDF-span facts + verified NLOD-2.0 reference seed (while blocking CC-BY-ND)
+            const p9amTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oks-p9am-'));
+            let p9amPromptAssembled = '';
+            let p9amBlockedCount = 0;
+            try {
+              const ws = path.join(p9amTmp, 'workspace');
+              const prDir = path.join(p9amTmp, 'prompts');
+              const rId = 'visual-grounding-1797300000000';
+              const s1Out = path.join(ws, 'runs', rId, 'stages', '01_research', 'output');
+              const s2Out = path.join(ws, 'runs', rId, 'stages', '02_script', 'output');
+              const assetsDir = path.join(ws, 'assets');
+              fs.mkdirSync(s1Out, { recursive: true });
+              fs.mkdirSync(s2Out, { recursive: true });
+              fs.mkdirSync(assetsDir, { recursive: true });
+              fs.mkdirSync(prDir, { recursive: true });
+              fs.writeFileSync(
+                path.join(prDir, '03_visuals.md'),
+                '---\nmodel: gemini-nano-banana-3\noutput:\n  format: image\n  aspectRatio: "16:9"\n---\nEditorial scene: {{sceneFocus}}\n',
+                'utf-8'
+              );
+              // Minimal 1x1 PNG magic bytes
+              const png1x1 = Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+                'base64'
+              );
+              fs.writeFileSync(path.join(assetsDir, 'open_map.png'), png1x1);
+              fs.writeFileSync(path.join(assetsDir, 'nd_blocked.png'), png1x1);
+              fs.writeFileSync(
+                path.join(assetsDir, 'open_license_manifest.json'),
+                JSON.stringify({
+                  assets: [
+                    {
+                      file: 'open_map.png',
+                      slots: ['overview'],
+                      license: 'NLOD-2.0',
+                      author: 'National Mapping Agency',
+                      title: 'Coastal Elevation Orthophoto',
+                      sourceUrl: 'https://maps.example.gov/coastal',
+                    },
+                    {
+                      file: 'nd_blocked.png',
+                      slots: ['overview'],
+                      license: 'CC-BY-ND-4.0',
+                      author: 'Third Party',
+                      sourceUrl: 'https://example.com/nd',
+                    },
+                  ],
+                }),
+                'utf-8'
+              );
+              fs.writeFileSync(
+                path.join(s1Out, 'pdf_previews.json'),
+                JSON.stringify({
+                  'https://agency.example.gov/permit.pdf': {
+                    sha256: 'a'.repeat(64),
+                    byteLength: 1024,
+                    pageCount: 2,
+                    extractedChars: 180,
+                    truncated: false,
+                    isScannedImageOnly: false,
+                    text: '[Page 2]\nThe onshore terminal features twelve vertical insulated storage tanks standing 32 m tall beside a deepwater import jetty.',
+                  },
+                }),
+                'utf-8'
+              );
+              fs.writeFileSync(
+                path.join(s2Out, 'script_draft.json'),
+                JSON.stringify({
+                  title: 'Coastal Terminal Architecture',
+                  subtitle: 'Onshore storage tanks and deepwater import jetty',
+                  overviewVisualPrompt: 'Wide coastal terminal view',
+                  overviewDiagram: 'flowchart LR\n  A["Deepwater Import Jetty"] --> B["Vertical Insulated Tanks"]',
+                  trainingModules: [],
+                }),
+                'utf-8'
+              );
+
+              const { loadVerifiedWorkspaceVisualReferences } = await import(
+                '../pipeline/stages-multimodal.js'
+              );
+              const loadedRefs = loadVerifiedWorkspaceVisualReferences(ws);
+              p9amBlockedCount = loadedRefs.rejected.length;
+
+              await runStage3Flow({
+                workspaceRoot: ws,
+                runId: rId,
+                promptDir: prDir,
+                dryRun: true,
+              });
+              p9amPromptAssembled = fs.readFileSync(
+                path.join(ws, 'runs', rId, 'stages', '03_visuals', 'input', 'prompt_assembled.md'),
+                'utf-8'
+              );
+            } finally {
+              fs.rmSync(p9amTmp, { recursive: true, force: true });
+            }
+
+            assert(
+              licPd.allowed &&
+                licCcByOk.allowed &&
+                licCcByOk.attribution?.license === 'NLOD-2.0' &&
+                licFirstPartyOk.allowed &&
+                licFirstPartyOk.attribution?.owner === 'Terminal Engineering Team' &&
+                !licCcByMissingAuthor.allowed &&
+                !licNoDerivBlocked.allowed &&
+                !licNonCommBlocked.allowed &&
+                !licUnlabeledBlocked.allowed &&
+                !licArtistImitationBlocked.allowed &&
+                topoGuidance.includes('Import Jetty -> 12 Buffer Storage Tanks') &&
+                !topoGuidance.includes('976673824') &&
+                !topoGuidance.includes('§ 14') &&
+                slotVisualFacts.length === 1 &&
+                slotVisualFacts[0].includes('7,500 m³') &&
+                p9amBlockedCount === 1 &&
+                p9amPromptAssembled.includes('Deepwater Import Jetty -> Vertical Insulated Tanks') &&
+                p9amPromptAssembled.includes('twelve vertical insulated storage tanks standing 32 m tall') &&
+                p9amPromptAssembled.includes('Reference Image Guidance:'),
+              `P9.am enforces open-license/first-party firewall (blocking -ND/-NC/unlicensed/style-imitation), injects code-stripped FlowDiagram topology + PDF-span physical facts into Stage 3 prompts (topo=${JSON.stringify(topoGuidance)}, facts=${JSON.stringify(slotVisualFacts)}, blocked=${p9amBlockedCount})`
+            );
+
+            // Phase P9.an: A2UI Studio 1100px reading measure, minmax(0, 1fr) grid blowout prevention, pipe-title GFM table safety, and >=5-rank LR FlowDiagram auto-stacking
+            const p9anHooks: Record<string, any> = {};
+            // eslint-disable-next-line no-new-func
+            new Function('window', A2UI_STUDIO_JS)({
+              A2UI_SURFACE_PAYLOAD: {},
+              __ICM_TEST_HOOKS__: p9anHooks,
+            });
+            const pipeSources = [
+              {
+                id: 'energy-agency-ccs',
+                title: 'CCS Infrastructure Report | National Energy Agency',
+                resource: 'https://energy.example.gov/reports/ccs.pdf',
+                url: 'https://energy.example.gov/reports/ccs.pdf',
+              },
+            ];
+            const mdTableWithPipeCite = [
+              '| Phase | Capacity |',
+              '| --- | --- |',
+              '| Phase 1 | 1.5 Mtpa [^energy-agency-ccs] |',
+            ].join('\n');
+            const okfTableHtml = String(
+              p9anHooks.renderMarkdownBlock(mdTableWithPipeCite, pipeSources, [], false, false)
+            );
+            const s2TableHtml = String(
+              p9anHooks.renderMarkdownBlock(mdTableWithPipeCite, pipeSources, [], false, true)
+            );
+            const okfTdCount = (okfTableHtml.match(/<td\b/gi) || []).length;
+            const s2TdCount = (s2TableHtml.match(/<td\b/gi) || []).length;
+
+            const shortLrParsed = p9anHooks.parseMermaidFlowchart(
+              'flowchart LR\n  A["Capture"] --> B["Ship"] --> C["Terminal"]'
+            );
+            const longLrParsed = p9anHooks.parseMermaidFlowchart(
+              'flowchart LR\n  A["Capture"] --> B["Ship"] --> C["Jetty"] --> D["Tanks"] --> E["Pipeline"] --> F["Reservoir"]'
+            );
+            const shortLrHtml = String(
+              p9anHooks.renderFlowDiagramHtml(shortLrParsed, [], [], false, '')
+            );
+            const longLrHtml = String(
+              p9anHooks.renderFlowDiagramHtml(longLrParsed, [], [], false, '')
+            );
+
+            assert(
+              /\.a2ui-root-Mount\s*\{[^}]*max-width:\s*1100px/.test(A2UI_STUDIO_CSS) &&
+                /\.okf-md-container\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+310px/.test(
+                  A2UI_STUDIO_CSS
+                ) &&
+                /\.okf-graph-split\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+360px/.test(
+                  A2UI_STUDIO_CSS
+                ) &&
+                /\.a2ui-table-scroll\s*\{[^}]*overflow-x:\s*auto/.test(A2UI_STUDIO_CSS) &&
+                /\.okf-graph-detail\s+\.a2ui-flow-ranks\.dir-lr(?:\s*,[^{]*)?\s*\{[^}]*flex-direction:\s*column/.test(
+                  A2UI_STUDIO_CSS
+                ) &&
+                okfTableHtml.includes('<div class="a2ui-table-scroll">') &&
+                okfTableHtml.includes('CCS Infrastructure Report · National Energy Agency') &&
+                s2TableHtml.includes('CCS Infrastructure Report · National Energy Agency') &&
+                okfTdCount === 2 &&
+                s2TdCount === 2 &&
+                shortLrHtml.includes('a2ui-flow-ranks dir-lr') &&
+                !longLrHtml.includes('dir-lr') &&
+                longLrHtml.includes('class="a2ui-flow-ranks"'),
+              `P9.an enforces 1100px root measure, minmax(0, 1fr) grid columns, pipe-safe GFM table footnote tooltips (okfTd=${okfTdCount}, s2Td=${s2TdCount}), and >=5-rank LR FlowDiagram vertical auto-stacking`
+            );
+
+            // Phase P9.ao: PDF reader per-claim [Page N] alignment + Markdown/LaTeX claim cleanup, and narrow-column 4-sibling TD / 4-rank LR FlowDiagram containment
+            const fourRankLrParsed = p9anHooks.parseMermaidFlowchart(
+              'flowchart LR\n  A["Capture"] --> B["Ship"] --> C["Jetty"] --> D["Tanks"]'
+            );
+            const fourRankLrHtml = String(
+              p9anHooks.renderFlowDiagramHtml(fourRankLrParsed, [], [], false, '')
+            );
+            const mockClaimSurface = {
+              dataModel: {
+                okf: {
+                  body: [
+                    '- **Specialized $\\text{CO}_2$ carriers:** Ships operate at **`15 barg`** and **`-26 °C`**[^other-doc]. Dedicated vessels carry **`7,500 m³`** liquefied cargo across North Sea routes[^carrier-pdf].',
+                    '- Subsea injection well `31/5-A-7` operates at **`300 meters`** water depth without an offshore platform[^carrier-pdf].',
+                  ].join('\n'),
+                },
+              },
+            };
+            const extractedClaims = p9anHooks.collectCitedClaimLinesForSource(
+              mockClaimSurface,
+              'carrier-pdf'
+            ) as string[];
+            const mockPdfSample = [
+              '[Page 1]\nExecutive cover overview of carbon transport infrastructure.',
+              '[Page 3]\nDedicated vessels carry 7,500 m3 liquefied cargo across North Sea routes to the onshore terminal.',
+              '[Page 6]\nSubsea injection well 31/5-A-7 operates at 300 meters water depth without an offshore platform.',
+            ].join('\n\n');
+            const claim1Span = p9anHooks.alignClientClaimSpan(extractedClaims[0], mockPdfSample, null);
+            const claim2Span = p9anHooks.alignClientClaimSpan(extractedClaims[1], mockPdfSample, null);
+
+            assert(
+              extractedClaims.length === 2 &&
+                !extractedClaims[0].includes('15 barg') &&
+                !extractedClaims[0].includes('**') &&
+                !extractedClaims[0].includes('`') &&
+                extractedClaims[0].includes('7,500 m³') &&
+                !extractedClaims[1].includes('**') &&
+                !extractedClaims[1].includes('`') &&
+                claim1Span?.pageNumber === 3 &&
+                claim2Span?.pageNumber === 6 &&
+                fourRankLrHtml.includes('data-ranks="4"') &&
+                /\.a2ui-flow-node-card\s*\{[^}]*flex:\s*1\s+1\s+140px[^}]*min-width:\s*120px/.test(
+                  A2UI_STUDIO_CSS
+                ) &&
+                /\.okf-md-container\s+\.a2ui-flow-diagram\[data-ranks="4"\]\s+\.a2ui-flow-ranks\.dir-lr/.test(
+                  A2UI_STUDIO_CSS
+                ),
+              `P9.ao cleans Markdown/LaTeX in PDF reader claims, isolates cited sentences, aligns per-claim [Page N] badges (p1=${claim1Span?.pageNumber}, p2=${claim2Span?.pageNumber}), and constrains 4-sibling TD / 4-rank LR diagrams inside narrow OKF columns`
+            );
           }
         }
       }

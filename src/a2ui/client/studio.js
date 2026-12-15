@@ -142,6 +142,8 @@
     pdfUnavailableNotice:
       "Extracted PDF text is not cached for this source yet. Copy the URL above to open the PDF in an external browser tab.",
     openExternalPdfBtn: "↗ Open PDF",
+    pdfGroundedSpanPageBadge: "🎯 Grounded Span · Page {page} · char [{start}..{end}]",
+    pdfGroundedSpanBadge: "🎯 Grounded Span · char [{start}..{end}]",
   };
 
   var DEFAULT_CLIENT_PROSODY = {
@@ -3244,6 +3246,19 @@
     };
   }
 
+  const CLIENT_SUB_SUPER_DIGITS = {
+    "\u2080": "0", "\u2081": "1", "\u2082": "2", "\u2083": "3", "\u2084": "4",
+    "\u2085": "5", "\u2086": "6", "\u2087": "7", "\u2088": "8", "\u2089": "9",
+    "\u2070": "0", "\u00B9": "1", "\u00B2": "2", "\u00B3": "3", "\u2074": "4",
+    "\u2075": "5", "\u2076": "6", "\u2077": "7", "\u2078": "8", "\u2079": "9",
+  };
+  const CLIENT_CLAIM_STOPWORDS = new Set([
+    "the", "and", "for", "that", "with", "from", "this", "are", "was", "were",
+    "have", "has", "had", "not", "but", "can", "may", "will", "all", "its",
+    "into", "than", "also", "such", "under", "over", "between", "through",
+    "which", "when", "where", "their", "there", "these", "those", "each",
+  ]);
+
   if (typeof window !== "undefined" && window.__ICM_TEST_HOOKS__) {
     window.__ICM_TEST_HOOKS__.buildPingPongTransportTargets = buildPingPongTransportTargets;
     window.__ICM_TEST_HOOKS__.formatInlineLatexAndFootnotes = formatInlineLatexAndFootnotes;
@@ -3296,6 +3311,8 @@
     window.__ICM_TEST_HOOKS__.isAllowedMediaUrl = isAllowedMediaUrl;
     window.__ICM_TEST_HOOKS__.resolveClientMediaUri = resolveClientMediaUri;
     window.__ICM_TEST_HOOKS__.processMessage = processMessage;
+    window.__ICM_TEST_HOOKS__.collectCitedClaimLinesForSource = collectCitedClaimLinesForSource;
+    window.__ICM_TEST_HOOKS__.alignClientClaimSpan = alignClientClaimSpan;
     window.__ICM_TEST_HOOKS__.surfaces = surfaces;
     return;
   }
@@ -4172,7 +4189,7 @@
     const num = entry.num;
     const rawUrl = String(entry.src.resource || entry.src.url || "").trim();
     const host = extractHostShortLabel(rawUrl);
-    const rawTitle = String(entry.src.title || cleanId).trim();
+    const rawTitle = String(entry.src.title || cleanId).replace(/\|/g, "·").trim();
     const tooltip = escapeHtml(
       "[" + num + "] " + rawTitle + (host ? " (" + host + ")" : "")
     );
@@ -4348,6 +4365,22 @@
       const track = document.createElement("div");
       track.className = "dr-cite-track";
 
+      const blockClaimContext = (function () {
+        try {
+          const clone = blockEl.cloneNode ? blockEl.cloneNode(true) : null;
+          if (clone && typeof clone.querySelectorAll === "function") {
+            clone.querySelectorAll("sup.fn-ref, .dr-cite-drawer, .dr-cite-toggle").forEach(function (n) {
+              if (n && n.parentNode) n.parentNode.removeChild(n);
+            });
+            return String(clone.textContent || "").replace(/\s+/g, " ").trim();
+          }
+        } catch (_e) {}
+        return String(blockEl.textContent || "")
+          .replace(/\[\^[^\]]+\]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+      })();
+
       const cardById = {};
       orderedIds.forEach(function (cid) {
         const entry = srcLookup.get(cid);
@@ -4363,16 +4396,40 @@
         card.setAttribute("data-fn", cid);
         card.title = "[" + entry.num + "] " + rawTitle + (rawUrl ? "\n" + rawUrl : "");
         if (isDirectWeb) {
-          card.href = rawUrl;
+          const isPdfEntry = isPdfSourceEntry(rawUrl, entry.src);
+          const hasCachedPdfText = isPdfEntry && Boolean(lookupPdfPreviewForUrl(rawUrl));
+          let resolvedHref = rawUrl;
+          if (!isPdfEntry) {
+            const xQuote = String(entry.src["x-quote"] || "").trim();
+            let quoteForFrag = xQuote;
+            if (!quoteForFrag && blockClaimContext) {
+              const qm = blockClaimContext.match(/(?:"([^"]{20,240})"|«([^»]{20,240})»|“([^”]{20,240})”)/);
+              if (qm) quoteForFrag = String(qm[1] || qm[2] || qm[3] || "").trim();
+            }
+            if (quoteForFrag) {
+              resolvedHref = buildClientTextFragmentUrl(rawUrl, quoteForFrag);
+            }
+          }
+          card.href = resolvedHref;
           card.target = "_blank";
           card.rel = "noopener noreferrer";
-          if (isPdfSourceEntry(rawUrl, entry.src) && isEmbeddedSandboxedPreview()) {
+          if (
+            isPdfEntry &&
+            (hasCachedPdfText || isEmbeddedSandboxedPreview() || Boolean(entry.src["x-inline-pdf-blocked"]))
+          ) {
             card.addEventListener("click", function (ev) {
               ev.preventDefault();
               ev.stopPropagation();
-              openPdfVerificationModal(surface, entry.src, cid);
+              openPdfVerificationModal(surface, entry.src, cid, blockClaimContext);
             });
           }
+        } else if (rawUrl && lookupPdfPreviewForUrl(rawUrl)) {
+          card.href = "#okf-src-" + cid;
+          card.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            openPdfVerificationModal(surface, entry.src, cid, blockClaimContext);
+          });
         } else {
           card.href = "#okf-src-" + cid;
           card.setAttribute("data-fn-jump", cid);
@@ -4740,7 +4797,9 @@
       const isRej = rejectedFnSet.has(cleanId);
       if (!isRej && okfLookup && okfLookup.has(cleanId)) {
         const okfEntry = okfLookup.get(cleanId);
-        const rawTitle = String((okfEntry.src && okfEntry.src.title) || cleanId).trim();
+        const rawTitle = String((okfEntry.src && okfEntry.src.title) || cleanId)
+          .replace(/\|/g, "·")
+          .trim();
         const okfTip = escapeHtml("[" + okfEntry.num + "] " + rawTitle + " (" + cleanId + ")");
         return (
           '<sup class="fn-ref okf-num-cite"><a href="#okf-src-' +
@@ -5985,7 +6044,6 @@
     if (!spec || !Array.isArray(spec.nodes) || spec.nodes.length === 0) return "";
 
     const direction = String(spec.direction || "TD").toUpperCase();
-    const isHorizontal = direction === "LR" || direction === "RL";
     const nodes = spec.nodes;
     const edges = Array.isArray(spec.edges) ? spec.edges : [];
     const nodeById = new Map();
@@ -6070,6 +6128,8 @@
       rankRows[r].push(n);
     });
     const nonEmptyRows = rankRows.filter(function (row) { return row.length > 0; });
+    const isHorizontal =
+      (direction === "LR" || direction === "RL") && nonEmptyRows.length <= 4;
     const colPosById = new Map();
     const rowIdxById = new Map();
     nonEmptyRows.forEach(function (row, rIdx) {
@@ -6107,7 +6167,9 @@
     });
 
     let html =
-      '<div class="a2ui-flow-diagram" data-a2ui-component="FlowDiagram" role="region" aria-label="' +
+      '<div class="a2ui-flow-diagram" data-a2ui-component="FlowDiagram" data-ranks="' +
+      nonEmptyRows.length +
+      '" role="region" aria-label="' +
       escapeHtml(spec.title || "Flow diagram") +
       '">';
     if (spec.title) {
@@ -6309,6 +6371,11 @@
       typeof window !== "undefined" && window.marked && typeof window.marked.parse === "function"
         ? window.marked.parse(formatted)
         : parseBuiltInMarkdown(formatted);
+    if (html.indexOf("<table") !== -1) {
+      html = html.replace(/<table\b[\s\S]*?<\/table>/gi, function (tblHtml) {
+        return '<div class="a2ui-table-scroll">' + tblHtml + "</div>";
+      });
+    }
     if (preDiagStash.length > 0) {
       html = html.replace(/(?:<p>\s*)?A2UIDIAGSTASH(\d+)END(?:\s*<\/p>)?/g, function (_m, g1) {
         return preDiagStash[Number(g1)] || "";
@@ -6357,6 +6424,36 @@
         });
       }
     }
+  }
+
+  function appendVisualAttributionBadge(containerEl, attr) {
+    if (!containerEl || !attr || typeof attr !== "object" || !attr.license) return;
+    const span = document.createElement("span");
+    span.className = "a2ui-visual-ref-attribution";
+    span.style.display = "inline-block";
+    span.style.marginLeft = "8px";
+    span.style.fontSize = "11.5px";
+    const creditWho = String(attr.author || attr.owner || "").trim();
+    const titleStr = String(attr.title || "").trim();
+    const labelParts = [];
+    if (titleStr) labelParts.push(titleStr);
+    if (creditWho) labelParts.push(creditWho);
+    const labelCore = labelParts.length > 0 ? labelParts.join(" — ") + " " : "";
+    const licText = "(" + String(attr.license) + ")";
+    const prefixTxt = document.createTextNode("📐 Layout reference: " + labelCore);
+    span.appendChild(prefixTxt);
+    const sUrl = String(attr.sourceUrl || "").trim();
+    if (/^https?:\/\//i.test(sUrl)) {
+      const link = document.createElement("a");
+      link.href = sUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = licText;
+      span.appendChild(link);
+    } else {
+      span.appendChild(document.createTextNode(licText));
+    }
+    containerEl.appendChild(span);
   }
 
   function renderComponent(surface, comp, scopeData, scopePath, itemIndex) {
@@ -6761,6 +6858,20 @@
           fig.style.display = "none";
         });
         fig.appendChild(img);
+        const heroAttr =
+          comp.id === "overview_hero_image" && surface && surface.dataModel
+            ? resolvePointer(surface.dataModel, "/stage2/overviewImageAttribution")
+            : null;
+        if (heroAttr && typeof heroAttr === "object" && heroAttr.license) {
+          const heroCap = document.createElement("figcaption");
+          heroCap.style.padding = "7px 12px";
+          heroCap.style.fontSize = "12px";
+          heroCap.style.color = "var(--text-muted)";
+          heroCap.style.borderTop = "1px solid var(--border)";
+          heroCap.style.background = "var(--surface-subtle)";
+          appendVisualAttributionBadge(heroCap, heroAttr);
+          fig.appendChild(heroCap);
+        }
         return fig;
       }
       img.style.maxWidth = "100%";
@@ -7116,6 +7227,9 @@
         figCap.style.background = "var(--surface-subtle)";
         figCap.textContent =
           "🎨 " + String(mod.imageCaption || itemLabel + (mod.number || idx + 1) + ": " + mod.title);
+        if (mod.imageAttribution && typeof mod.imageAttribution === "object" && mod.imageAttribution.license) {
+          appendVisualAttributionBadge(figCap, mod.imageAttribution);
+        }
         fig.appendChild(figCap);
         card.appendChild(fig);
       }
@@ -8890,7 +9004,7 @@
           actionRow.style.gap = "6px";
           actionRow.style.flexWrap = "wrap";
 
-          if (rawUrl && mimeInfo.group === "pdf") {
+          if (rawUrl && (mimeInfo.group === "pdf" || Boolean(lookupPdfPreviewForUrl(rawUrl)))) {
             const verifyPdfBtn = document.createElement("button");
             verifyPdfBtn.type = "button";
             verifyPdfBtn.className = "a2ui-btn okf-verify-pdf-btn";
@@ -9678,27 +9792,455 @@
     return n + " B";
   }
 
+  function cleanPdfClaimDisplayLabel(rawSegment) {
+    const pre = String(rawSegment || "")
+      .replace(/\[\^[^\]]+\]/g, "")
+      .replace(/^[-*+>0-9.)\s|]+/, "")
+      .replace(/\|/g, " · ");
+    return cleanClientChecklistLabel(pre)
+      .replace(/^(?:·\s*)+|(?:\s*·)+$/g, "")
+      .replace(/\*\*|\x60/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   function collectCitedClaimLinesForSource(surface, srcId) {
     if (!surface || !surface.dataModel || !srcId) return [];
-    const md = String(resolvePointer(surface.dataModel, "/okf/markdown") || "");
+    const md = String(
+      resolvePointer(surface.dataModel, "/okf/body") ||
+        resolvePointer(surface.dataModel, "/okf/markdown") ||
+        ""
+    );
     if (!md) return [];
     const needle = "[^" + srcId + "]";
     const out = [];
     md.split(/\r?\n/).forEach(function (line) {
       const trimmed = line.trim();
       if (!trimmed || trimmed.indexOf("[^" + srcId + "]:") === 0) return;
-      if (trimmed.indexOf(needle) !== -1) {
-        const cleaned = trimmed
-          .replace(/\[\^[^\]]+\]/g, "")
-          .replace(/^[-*+>0-9.)\s|]+/, "")
-          .replace(/\|/g, " · ")
-          .replace(/\*\*([^*]+)\*\*/g, "$1")
-          .replace(/\s+/g, " ")
-          .trim();
-        if (cleaned && out.indexOf(cleaned) === -1) out.push(cleaned);
+      if (trimmed.indexOf(needle) === -1) return;
+      const isTableRow = trimmed.charAt(0) === "|";
+      const candidateSegments = [];
+      if (!isTableRow) {
+        const sentences = trimmed.split(/(?<=[.!?])\s+(?=[\p{Lu}0-9*`\["«(])/u);
+        if (sentences.length > 1) {
+          for (let si = 0; si < sentences.length; si++) {
+            if (sentences[si].indexOf(needle) !== -1) {
+              candidateSegments.push(sentences[si]);
+            }
+          }
+        }
       }
+      if (candidateSegments.length === 0) {
+        candidateSegments.push(trimmed);
+      }
+      candidateSegments.forEach(function (seg) {
+        let cleaned = cleanPdfClaimDisplayLabel(seg);
+        if (cleaned.length < 18 && seg !== trimmed) {
+          cleaned = cleanPdfClaimDisplayLabel(trimmed);
+        }
+        if (cleaned && out.indexOf(cleaned) === -1) out.push(cleaned);
+      });
     });
     return out;
+  }
+
+  function encodeClientTextFragmentPart(val) {
+    const collapsed = String(val || "").replace(/\s+/g, " ").trim();
+    if (!collapsed) return "";
+    return encodeURIComponent(collapsed)
+      .replace(/-/g, "%2D")
+      .replace(/,/g, "%2C")
+      .replace(/&/g, "%26");
+  }
+
+  function buildClientTextFragmentUrl(baseUrl, exactText) {
+    const trimmed = String(baseUrl || "").trim();
+    if (!trimmed || !/^https?:\/\//i.test(trimmed) || trimmed.indexOf(":~:text=") !== -1) {
+      return trimmed;
+    }
+    const hashIdx = trimmed.indexOf("#");
+    if (hashIdx !== -1) {
+      const frag = trimmed.slice(hashIdx + 1);
+      if (/\.[a-z0-9]{2,5}$/i.test(frag) || frag.indexOf("/") !== -1) return trimmed;
+    }
+    const clean = String(exactText || "")
+      .replace(/^\[Page\s+\d+\]\s*/gm, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!clean) return trimmed;
+    const words = clean.split(" ").filter(Boolean);
+    const core =
+      clean.length > 140 && words.length >= 10
+        ? encodeClientTextFragmentPart(words.slice(0, 5).join(" ")) +
+          "," +
+          encodeClientTextFragmentPart(words.slice(-5).join(" "))
+        : encodeClientTextFragmentPart(clean);
+    if (!core) return trimmed;
+    return hashIdx === -1 ? trimmed + "#:~:text=" + core : trimmed + ":~:text=" + core;
+  }
+
+  function normalizeClientSpanToken(raw) {
+    if (!raw) return "";
+    let s = String(raw).replace(/[\u0000-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, "");
+    s = s.replace(/[\u2080-\u2089\u2070\u00B9\u00B2\u00B3\u2074-\u2079]/g, function (ch) {
+      return CLIENT_SUB_SUPER_DIGITS[ch] || ch;
+    });
+    s = s.replace(/(\d),(\d)/g, "$1.$2");
+    return (s.normalize ? s.normalize("NFC") : s).toLowerCase();
+  }
+
+  function resolveClientPageAtOffset(sourceText, offset) {
+    if (!sourceText || offset < 0) return null;
+    const re = /^\[Page\s+(\d+)\]/gm;
+    let page = null;
+    let m;
+    while ((m = re.exec(sourceText)) !== null) {
+      if (m.index > offset) break;
+      const p = Number(m[1]);
+      if (Number.isFinite(p) && p >= 1) page = p;
+    }
+    return page;
+  }
+
+  function tokenizeClientSpanOffsets(text, skipPages) {
+    const str = String(text || "");
+    if (!str) return [];
+    const pageHeaders = [];
+    const pmRe = /^\[Page\s+(\d+)\][ \t]*/gm;
+    let pm;
+    while ((pm = pmRe.exec(str)) !== null) {
+      pageHeaders.push({ s: pm.index, e: pm.index + pm[0].length, p: Number(pm[1]) || 1 });
+    }
+    const re = /[\p{L}\p{N}\u2080-\u2089\u2070\u00B9\u00B2\u00B3\u2074-\u2079]+(?:[\u00AD\u200B-\u200D\uFEFF]+[\p{L}\p{N}]+)*(?:[.,][\p{N}]+)*/gu;
+    const out = [];
+    let pCur = 0;
+    let activePage = null;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      const start = m.index;
+      const raw = m[0];
+      const end = start + raw.length;
+      while (pCur < pageHeaders.length && pageHeaders[pCur].e <= start) {
+        activePage = pageHeaders[pCur].p;
+        pCur++;
+      }
+      if (pCur < pageHeaders.length && start >= pageHeaders[pCur].s && end <= pageHeaders[pCur].e) {
+        activePage = pageHeaders[pCur].p;
+        if (skipPages) continue;
+      }
+      const norm = normalizeClientSpanToken(raw);
+      if (!norm) continue;
+      const hasDigit = /\d/.test(norm);
+      let weight = 1.0;
+      if (hasDigit) {
+        weight = (norm.match(/\d/g) || []).length >= 3 ? 4.0 : 3.2;
+      } else if (CLIENT_CLAIM_STOPWORDS.has(norm) || norm.length <= 2) {
+        weight = 0.2;
+      } else if (raw.length >= 2 && raw.length <= 10 && /^\p{Lu}[\p{Lu}\p{N}-]+$/u.test(raw)) {
+        weight = 2.5;
+      } else if (norm.length >= 8) {
+        weight = 2.0;
+      } else if (norm.length >= 5) {
+        weight = 1.4;
+      }
+      out.push({ raw: raw, norm: norm, start: start, end: end, page: activePage, isNumeric: hasDigit, weight: weight });
+    }
+    return out;
+  }
+
+  function bestClientLcsWindow(qToks, sToks, wStart, wEnd) {
+    const m = qToks.length;
+    const n = wEnd - wStart;
+    if (m === 0 || n <= 0) return null;
+    let prevLen = new Array(n + 1).fill(0);
+    let currLen = new Array(n + 1).fill(0);
+    let prevFirst = new Array(n + 1).fill(-1);
+    let currFirst = new Array(n + 1).fill(-1);
+    let bestM = 0;
+    let bestF = -1;
+    let bestL = -1;
+    for (let i = 1; i <= m; i++) {
+      const qn = qToks[i - 1].norm;
+      currLen[0] = 0;
+      currFirst[0] = -1;
+      for (let j = 1; j <= n; j++) {
+        if (qn === sToks[wStart + j - 1].norm) {
+          const dl = prevLen[j - 1] + 1;
+          const df = prevLen[j - 1] === 0 ? j - 1 : prevFirst[j - 1];
+          currLen[j] = dl;
+          currFirst[j] = df;
+          const sl = j - 1 - df + 1;
+          const bsl = bestL - bestF + 1;
+          if (dl > bestM || (dl === bestM && df >= 0 && sl < bsl)) {
+            bestM = dl;
+            bestF = df;
+            bestL = j - 1;
+          }
+        } else if (prevLen[j] >= currLen[j - 1]) {
+          currLen[j] = prevLen[j];
+          currFirst[j] = prevFirst[j];
+        } else {
+          currLen[j] = currLen[j - 1];
+          currFirst[j] = currFirst[j - 1];
+        }
+      }
+      const tl = prevLen; prevLen = currLen; currLen = tl;
+      const tf = prevFirst; prevFirst = currFirst; currFirst = tf;
+    }
+    if (bestM <= 0 || bestF < 0 || bestL < bestF) return null;
+    return { matches: bestM, firstIdx: wStart + bestF, lastIdx: wStart + bestL };
+  }
+
+  function alignClientClaimSpan(claimText, sourceText, srcObj) {
+    const src = String(sourceText || "");
+    if (!src) return null;
+    // 1. Direct pre-verified x-char-interval or RFC 5147 `#char=start,end` on source metadata
+    const rawIntervalSpec =
+      (srcObj && typeof srcObj["x-char-interval"] === "string" && srcObj["x-char-interval"]) ||
+      (srcObj &&
+        typeof (srcObj.resource || srcObj.url) === "string" &&
+        ((String(srcObj.resource || srcObj.url).match(/#char=(\d+,\d+)/i) || [])[1] || ""));
+    if (rawIntervalSpec) {
+      const cm = String(rawIntervalSpec).match(/^(\d+)(?:\.\.|,)(\d+)$/);
+      if (cm) {
+        const s0 = Number(cm[1]);
+        const e0 = Number(cm[2]);
+        if (Number.isFinite(s0) && Number.isFinite(e0) && e0 > s0 && e0 <= src.length) {
+          return {
+            start: s0,
+            end: e0,
+            pageNumber: Number(srcObj && srcObj["x-page"]) || resolveClientPageAtOffset(src, s0),
+          };
+        }
+      }
+    }
+    const sToks = tokenizeClientSpanOffsets(src, true);
+    if (sToks.length === 0) return null;
+    const lookup = new Map();
+    const addHit = function (k, pos) {
+      const arr = lookup.get(k);
+      if (arr) arr.push(pos);
+      else lookup.set(k, [pos]);
+    };
+    for (let i = 0; i < sToks.length; i++) {
+      addHit(sToks[i].norm, i);
+      if (/^\d{1,4}$/.test(sToks[i].norm)) {
+        let acc = sToks[i].norm;
+        for (let k = 1; k <= 3 && i + k < sToks.length; k++) {
+          if (!/^\d{2,4}$/.test(sToks[i + k].norm) || sToks[i + k].start - sToks[i + k - 1].end > 2) break;
+          acc += sToks[i + k].norm;
+          if (acc.length >= 4) addHit(acc, i);
+        }
+      }
+    }
+
+    const tryVerbatim = function (phrase, minCov) {
+      const qToks = tokenizeClientSpanOffsets(phrase, false);
+      const m = qToks.length;
+      if (m < 2) return null;
+      const fHits = lookup.get(qToks[0].norm) || [];
+      for (let h = 0; h < fHits.length; h++) {
+        const pos = fHits[h];
+        if (pos + m > sToks.length) continue;
+        let ok = true;
+        for (let k = 1; k < m; k++) {
+          if (sToks[pos + k].norm !== qToks[k].norm) { ok = false; break; }
+        }
+        if (ok) {
+          return {
+            start: sToks[pos].start,
+            end: sToks[pos + m - 1].end,
+            pageNumber: resolveClientPageAtOffset(src, sToks[pos].start),
+          };
+        }
+      }
+      const maxW = Math.min(sToks.length, Math.max(m + 6, m * 3 + 4));
+      const starts = [];
+      for (let qi = 0; qi < m; qi += Math.max(1, Math.floor(m / 12))) {
+        const hits = lookup.get(qToks[qi].norm);
+        if (!hits || hits.length > 60) continue;
+        for (let h = 0; h < hits.length; h++) {
+          const tp = sToks[hits[h]].page;
+          let stIdx = Math.max(0, hits[h] - qi - 2);
+          if (tp !== null) {
+            while (stIdx < hits[h] && sToks[stIdx].page !== tp) stIdx++;
+          }
+          starts.push(stIdx);
+        }
+      }
+      if (!starts.length) return null;
+      starts.sort(function (a, b) { return a - b; });
+      let best = null;
+      let lastS = -999;
+      const stride = Math.max(2, Math.floor(m / 3));
+      let checked = 0;
+      for (let si = 0; si < starts.length && checked < 48; si++) {
+        if (starts[si] - lastS < stride) continue;
+        lastS = starts[si];
+        checked++;
+        let we = Math.min(sToks.length, starts[si] + maxW);
+        const wp = sToks[starts[si]].page;
+        if (wp !== null) {
+          let pe = starts[si] + 1;
+          while (pe < we && sToks[pe].page === wp) pe++;
+          we = pe;
+        }
+        const lcs = bestClientLcsWindow(qToks, sToks, starts[si], we);
+        if (!lcs) continue;
+        const cov = lcs.matches / m;
+        const dens = lcs.matches / Math.max(1, lcs.lastIdx - lcs.firstIdx + 1);
+        if (cov < minCov || dens < 0.3) continue;
+        if (!best || lcs.matches > best.matches) best = lcs;
+      }
+      if (!best) return null;
+      return {
+        start: sToks[best.firstIdx].start,
+        end: sToks[best.lastIdx].end,
+        pageNumber: resolveClientPageAtOffset(src, sToks[best.firstIdx].start),
+      };
+    };
+
+    if (srcObj && typeof srcObj["x-quote"] === "string" && srcObj["x-quote"].trim()) {
+      const xq = tryVerbatim(srcObj["x-quote"].trim(), 0.72);
+      if (xq) return xq;
+    }
+
+    const needle = String(claimText || "").replace(/\[\^[^\]]+\]/g, " ").replace(/\s+/g, " ").trim();
+    if (!needle) return null;
+
+    const qRe = /(?:"([^"]{16,260})"|«([^»]{16,260})»|“([^”]{16,260})”)/g;
+    let qm;
+    while ((qm = qRe.exec(needle)) !== null) {
+      const inner = String(qm[1] || qm[2] || qm[3] || "").trim();
+      if (inner) {
+        const qHit = tryVerbatim(inner, 0.75);
+        if (qHit) return qHit;
+      }
+    }
+
+    const direct = tryVerbatim(needle, 0.65);
+    if (direct) return direct;
+
+    const cToks = tokenizeClientSpanOffsets(needle, false).filter(function (t) { return t.weight >= 1.0; });
+    if (!cToks.length) return null;
+    const weights = new Map();
+    cToks.forEach(function (t) {
+      if (!weights.has(t.norm)) {
+        const df = (lookup.get(t.norm) || []).length;
+        if (df > 0) {
+          const scale = df > 40 ? 0.45 : df > 15 ? 0.75 : 1.0;
+          weights.set(t.norm, { w: t.weight * scale, num: t.isNumeric });
+        }
+      }
+    });
+    if (!weights.size) return null;
+    const stemWeights = new Map();
+    weights.forEach(function (info, norm) {
+      if (!info.num && norm.length >= 9) {
+        const s8 = norm.slice(0, 8);
+        if (!stemWeights.has(s8)) stemWeights.set(s8, { norm: norm, w: info.w * 0.75 });
+      }
+    });
+    const anchors = [];
+    weights.forEach(function (_v, norm) {
+      const hits = lookup.get(norm) || [];
+      if (hits.length <= 100) {
+        for (let i = 0; i < hits.length; i++) anchors.push(hits[i]);
+      }
+    });
+    if (stemWeights.size > 0) {
+      for (let si = 0; si < sToks.length; si++) {
+        const sn = sToks[si].norm;
+        if (sn.length >= 9 && !weights.has(sn) && stemWeights.has(sn.slice(0, 8))) anchors.push(si);
+      }
+    }
+    if (!anchors.length) return null;
+    anchors.sort(function (a, b) { return a - b; });
+    const winSpan = Math.min(34, Math.max(12, cToks.length * 2 + 6));
+    let bestWin = null;
+    let prevW = -999;
+    for (let ai = 0; ai < anchors.length; ai++) {
+      const ws = Math.max(0, anchors[ai] - 3);
+      if (ws - prevW < 2) continue;
+      prevW = ws;
+      const we = Math.min(sToks.length, ws + winSpan);
+      const startPage = resolveClientPageAtOffset(src, sToks[ws].start);
+      const seen = new Set();
+      let score = 0;
+      let numM = 0;
+      let fIdx = -1;
+      let lIdx = -1;
+      for (let idx = ws; idx < we; idx++) {
+        if (startPage !== null && idx > ws && resolveClientPageAtOffset(src, sToks[idx].start) !== startPage) {
+          break;
+        }
+        let mk = weights.has(sToks[idx].norm) ? sToks[idx].norm : null;
+        let stemW = null;
+        let extra = 0;
+        if (!mk && sToks[idx].norm.length >= 9) {
+          const sh = stemWeights.get(sToks[idx].norm.slice(0, 8));
+          if (sh) { mk = sh.norm; stemW = sh.w; }
+        }
+        if (!mk && /^\d{1,4}$/.test(sToks[idx].norm)) {
+          let acc = sToks[idx].norm;
+          for (let k = 1; k <= 3 && idx + k < we; k++) {
+            if (sToks[idx + k].start - sToks[idx + k - 1].end > 2) break;
+            acc += sToks[idx + k].norm;
+            if (weights.has(acc)) { mk = acc; extra = k; break; }
+          }
+        }
+        if (!mk) continue;
+        if (fIdx === -1) fIdx = idx;
+        lIdx = Math.max(lIdx, idx + extra);
+        if (!seen.has(mk)) {
+          seen.add(mk);
+          const info = weights.get(mk);
+          score += stemW !== null ? stemW : info.w;
+          if (info.num) numM++;
+        }
+      }
+      if (fIdx === -1 || lIdx < fIdx) continue;
+      const dm = seen.size;
+      if (!(dm >= 3 || (numM >= 1 && dm >= 2) || (cToks.length <= 2 && dm === cToks.length))) continue;
+      const winRaw = src.slice(sToks[fIdx].start, Math.min(src.length, sToks[lIdx].end + 40));
+      const tocPen = /\.{5,}/.test(winRaw) ? 0.55 : 1.0;
+      const wsScore = score * (1 + Math.min(0.25, dm / Math.max(4, lIdx - fIdx + 1))) * tocPen;
+      if (!bestWin || wsScore > bestWin.score) {
+        bestWin = { score: wsScore, fIdx: fIdx, lIdx: lIdx };
+      }
+    }
+    if (!bestWin) return null;
+
+    let s = sToks[bestWin.fIdx].start;
+    const minS = Math.max(0, s - 110);
+    while (s > minS) {
+      const pc = src[s - 1];
+      if (pc === "\n" || pc === "\r") break;
+      if ((pc === "." || pc === "!" || pc === "?") && /\s/.test(src[s] || "")) break;
+      s--;
+    }
+    while (s < sToks[bestWin.fIdx].start && /\s/.test(src[s])) s++;
+    const leadP = src.slice(s, sToks[bestWin.fIdx].start + 16).match(/^\[Page\s+\d+\]\s*/);
+    if (leadP) s = Math.min(sToks[bestWin.fIdx].start, s + leadP[0].length);
+
+    let e = sToks[bestWin.lIdx].end;
+    const maxE = Math.min(src.length, e + 110);
+    while (e < maxE) {
+      const cc = src[e];
+      if (cc === "\n" || cc === "\r") break;
+      if ((cc === "." || cc === "!" || cc === "?") && (!src[e + 1] || /\s/.test(src[e + 1]))) {
+        e++;
+        break;
+      }
+      e++;
+    }
+    while (e > sToks[bestWin.lIdx].end && /\s/.test(src[e - 1])) e--;
+
+    return {
+      start: s,
+      end: e,
+      pageNumber: resolveClientPageAtOffset(src, s),
+    };
   }
 
   const pdfModal = document.getElementById("a2ui-pdf-reader-modal");
@@ -9712,6 +10254,43 @@
   let activePdfRawText = "";
   let activePdfUrl = "";
   let activePdfMatchIdx = 0;
+
+  function renderPdfGroundedSpanInterval(surf, spanObj, rawUrl) {
+    if (!pdfTextPane || !activePdfRawText || !spanObj) return false;
+    const s = Math.max(0, Math.min(spanObj.start, activePdfRawText.length));
+    const e = Math.max(s, Math.min(spanObj.end, activePdfRawText.length));
+    if (e <= s) return false;
+    pdfTextPane.textContent = activePdfRawText;
+    pdfTextPane.innerHTML =
+      escapeHtml(activePdfRawText.slice(0, s)) +
+      '<mark class="a2ui-pdf-mark a2ui-pdf-span-grounded active-match" data-match-idx="0">' +
+      escapeHtml(activePdfRawText.slice(s, e)) +
+      "</mark>" +
+      escapeHtml(activePdfRawText.slice(e));
+    const badgeText = spanObj.pageNumber
+      ? tClient(surf, "pdfGroundedSpanPageBadge", { page: spanObj.pageNumber, start: s, end: e })
+      : tClient(surf, "pdfGroundedSpanBadge", { start: s, end: e });
+    if (pdfMatchCountEl) pdfMatchCountEl.textContent = badgeText;
+    if (pdfNextMatchBtn) pdfNextMatchBtn.hidden = true;
+    const metaEl = document.getElementById("a2ui-pdf-meta-bar");
+    if (metaEl && typeof metaEl.querySelector === "function") {
+      let chip = metaEl.querySelector(".src-chip.span-grounded");
+      if (!chip && typeof document !== "undefined" && document.createElement) {
+        chip = document.createElement("span");
+        chip.className = "src-chip span-grounded";
+        metaEl.appendChild(chip);
+      }
+      if (chip) chip.textContent = badgeText;
+    }
+    if (pdfOpenNativeLink && !pdfOpenNativeLink.hidden && rawUrl && spanObj.pageNumber) {
+      const cleanBase = String(rawUrl).split("#")[0];
+      pdfOpenNativeLink.href = cleanBase + "#page=" + spanObj.pageNumber;
+    }
+    setTimeout(function () {
+      focusPdfMatchAt(0);
+    }, 15);
+    return true;
+  }
 
   function renderPdfTextWithHighlight(query) {
     if (!pdfTextPane) return;
@@ -9777,7 +10356,7 @@
     }
   }
 
-  function openPdfVerificationModal(surface, srcObj, srcId) {
+  function openPdfVerificationModal(surface, srcObj, srcId, claimContextText) {
     if (!pdfModal) return;
     const surf = surface || surfaces[activeSurfaceId] || null;
     const rawUrl = String((srcObj && (srcObj.resource || srcObj.url)) || "").trim();
@@ -9839,19 +10418,65 @@
       metaEl.innerHTML = chips.join("");
     }
 
+    const claims = collectCitedClaimLinesForSource(surf, srcId);
+    const seedClaim = String(claimContextText || (claims.length > 0 ? claims[0] : "") || "").trim();
+    const perClaimSrcMeta =
+      srcObj && typeof srcObj === "object"
+        ? {
+            "x-span-pages": srcObj["x-span-pages"],
+            spanGrounding: srcObj.spanGrounding
+              ? { pages: srcObj.spanGrounding.pages }
+              : undefined,
+          }
+        : null;
+    const preAlignedSpans = [];
+
     if (claimsEl) {
-      const claims = collectCitedClaimLinesForSource(surf, srcId);
       if (claims.length > 0) {
+        const rawPreviewText = preview && preview.text && preview.text.trim() ? preview.text : "";
         let ch =
           "<details open><summary>" +
           escapeHtml(tClient(surf, "pdfCitedClaimsHeading", { count: claims.length })) +
           '</summary><ul class="a2ui-pdf-claims-list">';
-        claims.slice(0, 8).forEach(function (c) {
-          ch += "<li>" + escapeHtml(c) + "</li>";
+        claims.slice(0, 8).forEach(function (c, idx) {
+          let sp = rawPreviewText ? alignClientClaimSpan(c, rawPreviewText, perClaimSrcMeta) : null;
+          if (!sp && idx === 0 && rawPreviewText) {
+            sp = alignClientClaimSpan(c, rawPreviewText, srcObj);
+          }
+          preAlignedSpans.push(sp);
+          const pageChipHtml =
+            sp && sp.pageNumber
+              ? '<span class="src-chip span-grounded" style="margin-right:6px;padding:1px 6px;font-size:11px">[Page ' +
+                escapeHtml(String(sp.pageNumber)) +
+                "]</span>"
+              : "";
+          ch +=
+            '<li class="a2ui-pdf-claim-item" data-claim-idx="' +
+            idx +
+            '" title="Click to jump to grounded span in PDF text">🎯 ' +
+            pageChipHtml +
+            escapeHtml(c) +
+            "</li>";
         });
         ch += "</ul></details>";
         claimsEl.innerHTML = ch;
         claimsEl.hidden = false;
+        if (typeof claimsEl.querySelectorAll === "function") {
+          const liNodes = claimsEl.querySelectorAll("li.a2ui-pdf-claim-item");
+          liNodes.forEach(function (liEl, idx) {
+            liEl.addEventListener("click", function () {
+              liNodes.forEach(function (other) { other.classList.remove("active-claim"); });
+              liEl.classList.add("active-claim");
+              if (activePdfRawText) {
+                const sp =
+                  preAlignedSpans[idx] ||
+                  alignClientClaimSpan(claims[idx], activePdfRawText, perClaimSrcMeta) ||
+                  alignClientClaimSpan(claims[idx], activePdfRawText, srcObj);
+                if (sp) renderPdfGroundedSpanInterval(surf, sp, rawUrl);
+              }
+            });
+          });
+        }
       } else {
         claimsEl.innerHTML = "";
         claimsEl.hidden = true;
@@ -9862,10 +10487,17 @@
     if (pdfMatchCountEl) pdfMatchCountEl.textContent = "";
     if (pdfNextMatchBtn) pdfNextMatchBtn.hidden = true;
 
+    let highlightedGrounded = false;
     if (preview && preview.text && preview.text.trim()) {
       activePdfRawText = preview.text;
       if (searchBarEl) searchBarEl.hidden = false;
-      if (pdfTextPane) pdfTextPane.textContent = activePdfRawText;
+      const autoSpan = alignClientClaimSpan(seedClaim, activePdfRawText, srcObj);
+      if (autoSpan) {
+        highlightedGrounded = renderPdfGroundedSpanInterval(surf, autoSpan, rawUrl);
+      }
+      if (!highlightedGrounded && pdfTextPane) {
+        pdfTextPane.textContent = activePdfRawText;
+      }
     } else {
       activePdfRawText = "";
       if (searchBarEl) searchBarEl.hidden = true;
@@ -9878,7 +10510,7 @@
     }
 
     pdfModal.hidden = false;
-    if (pdfSearchInput && activePdfRawText) {
+    if (pdfSearchInput && activePdfRawText && !highlightedGrounded) {
       setTimeout(function () {
         try {
           pdfSearchInput.focus();
