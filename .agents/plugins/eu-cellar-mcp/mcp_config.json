@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "eu-cellar-open-data": {
+      "command": "node",
+      "args": ["mcp/index.mjs"]
+    }
+  }
+}

@@ -270,16 +270,27 @@ export function isDynamicClockEchoLastModified(
  */
 export function stripTrackingQueryParameters(rawUrl: string): string {
   const s = String(rawUrl || '').trim();
-  if (!s || !s.includes('?')) return s;
+  if (!s) return s;
   try {
     const u = new URL(s);
     let mutated = false;
+    const cleanedPath = u.pathname.replace(
+      /(\.(?:html?|pdf|xhtml|xml|json|docx?))(?:%3b|;)[A-Za-z0-9._\-~%]+$/i,
+      '$1'
+    );
+    if (cleanedPath !== u.pathname) {
+      u.pathname = cleanedPath;
+      mutated = true;
+    }
     for (const [k, v] of Array.from(u.searchParams.entries())) {
+      const valTrim = String(v || '').trim();
       if (
-        /^(?:utm_|fbclid$|gclid$|msclkid$|mc_cid$|mc_eid$|hc_location$|yclid$|_ga$|_gl$)/i.test(
+        /^(?:utm_|fbclid$|gclid$|msclkid$|mc_cid$|mc_eid$|hc_location$|yclid$|_ga$|_gl$|__hstc$|__hssc$|__hsfp$|_hsenc$|_hsmi$)/i.test(
           k
         ) ||
-        (/^ref$/i.test(k) && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\/?$/i.test(String(v || '').trim()))
+        (/^ref$/i.test(k) && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\/?$/i.test(valTrim)) ||
+        (/^guid$/i.test(k) && /^on$/i.test(valTrim)) ||
+        (/^os$/i.test(k) && /^vbf$/i.test(valTrim))
       ) {
         u.searchParams.delete(k);
         mutated = true;
@@ -294,7 +305,7 @@ export function stripTrackingQueryParameters(rawUrl: string): string {
 // Helper function to extract the destination URL (and opportunistic Last-Modified / document metadata) from Vertex AI Search grounding 302 redirects.
 // Uses `redirect: 'manual'` first so we read Google's `Location` header directly in ~100ms without failing or timing out when a third-party destination server is unreachable.
 export async function resolveRedirect(
-  url: string
+  rawInputUrl: string
 ): Promise<{
   url: string;
   lastModified?: string;
@@ -303,6 +314,10 @@ export async function resolveRedirect(
   browserBlockedPdf?: boolean;
   httpStatus?: number;
 }> {
+  const url = String(rawInputUrl || '').replace(
+    /^(https?:\/\/vertexaisearch\.cloud\.google)(?:\.google)+(\.com\/)/i,
+    '$1$2'
+  );
   const headers = {
     'User-Agent':
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -737,15 +752,22 @@ export function normalizeCanonicalSourceUrl(rawUrl?: string): string {
       u.hash = '';
     }
     for (const [k, v] of Array.from(u.searchParams.entries())) {
+      const valTrim = String(v || '').trim();
       if (
-        /^(?:utm_|fbclid$|gclid$|msclkid$|mc_cid$|mc_eid$|hc_location$|yclid$|_ga$|_gl$)/i.test(
+        /^(?:utm_|fbclid$|gclid$|msclkid$|mc_cid$|mc_eid$|hc_location$|yclid$|_ga$|_gl$|__hstc$|__hssc$|__hsfp$|_hsenc$|_hsmi$)/i.test(
           k
         ) ||
-        (/^ref$/i.test(k) && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\/?$/i.test(String(v || '').trim()))
+        (/^ref$/i.test(k) && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\/?$/i.test(valTrim)) ||
+        (/^guid$/i.test(k) && /^on$/i.test(valTrim)) ||
+        (/^os$/i.test(k) && /^vbf$/i.test(valTrim))
       ) {
         u.searchParams.delete(k);
       }
     }
+    u.pathname = u.pathname.replace(
+      /(\.(?:html?|pdf|xhtml|xml|json|docx?))(?:%3b|;)[A-Za-z0-9._\-~%]+$/i,
+      '$1'
+    );
     if (u.pathname.length > 1) {
       u.pathname = u.pathname.replace(/\/+$/, '');
     }
@@ -2820,8 +2842,8 @@ export function extractPdfVerificationPreview(
   pdfBytes: Buffer,
   options?: { maxChars?: number; maxPages?: number }
 ): PdfVerificationPreview {
-  const maxChars = Math.max(512, options?.maxChars ?? 16000);
-  const maxPages = Math.max(1, options?.maxPages ?? 60);
+  const maxChars = Math.max(512, options?.maxChars ?? 48000);
+  const maxPages = Math.max(1, options?.maxPages ?? 80);
   const sha256 = crypto.createHash('sha256').update(pdfBytes).digest('hex');
   const byteLength = pdfBytes.length;
 
@@ -3225,7 +3247,7 @@ export async function hydratePdfPreviewsCacheForSources(options: {
   if (typeof fetchFn !== 'function') return cache;
   const timeoutMs = Math.max(1000, options.timeoutMs ?? 10000);
   const maxPdfBytes = Math.max(65536, options.maxPdfBytes ?? 24 * 1024 * 1024);
-  const maxCharsPerPdf = Math.max(1024, options.maxCharsPerPdf ?? 16000);
+  const maxCharsPerPdf = Math.max(1024, options.maxCharsPerPdf ?? 48000);
 
   const pendingUrls: string[] = [];
   const seenUrls = new Set<string>();
@@ -3238,7 +3260,13 @@ export async function hydratePdfPreviewsCacheForSources(options: {
     const isPdf = normMime === 'application/pdf' || /\.pdf(?:$|[?])/i.test(probeUrl);
     if (!isPdf) continue;
     const canonUrl = normalizeCanonicalSourceUrl(probeUrl);
-    if (cache[probeUrl] || (canonUrl && cache[canonUrl])) continue;
+    const existing = cache[probeUrl] || (canonUrl ? cache[canonUrl] : undefined);
+    if (
+      existing &&
+      (!existing.truncated || (typeof existing.text === 'string' && existing.text.length >= maxCharsPerPdf - 256))
+    ) {
+      continue;
+    }
     if (seenUrls.has(probeUrl)) continue;
     seenUrls.add(probeUrl);
     pendingUrls.push(probeUrl);

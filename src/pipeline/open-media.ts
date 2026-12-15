@@ -842,6 +842,7 @@ function extractRunVisualSlotDescriptors(
 const OPEN_MEDIA_QUERY_SCHEMA = {
   type: 'object',
   properties: {
+    baseLandmarkQuery: { type: 'string' },
     slotQueries: {
       type: 'array',
       items: {
@@ -862,13 +863,21 @@ async function planRunOpenMediaSlotQueries(
   requestedRunId: string | undefined,
   options: { dryRun: boolean; visualQa: boolean }
 ): Promise<{
+  courseTitle: string;
   hasRunSlots: boolean;
+  baseLandmarkQuery: string;
   planned: Array<{ slot: string; query: string }>;
   skippedAbstractSlots: string[];
 }> {
   const { courseTitle, slots } = extractRunVisualSlotDescriptors(workspaceAbs, requestedRunId);
   if (slots.length === 0) {
-    return { hasRunSlots: false, planned: [], skippedAbstractSlots: [] };
+    return {
+      courseTitle: '',
+      hasRunSlots: false,
+      baseLandmarkQuery: '',
+      planned: [],
+      skippedAbstractSlots: [],
+    };
   }
 
   let hasLiveKey = false;
@@ -949,8 +958,20 @@ async function planRunOpenMediaSlotQueries(
   }
 
   if (physicalSlots.length === 0) {
-    return { hasRunSlots: true, planned: [], skippedAbstractSlots };
+    return {
+      courseTitle,
+      hasRunSlots: true,
+      baseLandmarkQuery: '',
+      planned: [],
+      skippedAbstractSlots,
+    };
   }
+
+  const fallbackTwoWordBase = buildCompactSearchQuery(courseTitle, '')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(' ');
 
   // Synthesize cross-lingual 2-4 word canonical English + proper-noun Commons queries via gemini-4-hydrogen LOW
   if (hasLiveKey && stack && !options.dryRun) {
@@ -960,7 +981,8 @@ async function planRunOpenMediaSlotQueries(
         'STRICT RULES:',
         '1. Use canonical English and proper geographic/landmark/architecture/species/vessel nouns (translating any non-English common nouns into English while preserving proper place names such as "Bryggen Bergen" or "Yosemite Valley").',
         '2. Pick the single most recognizable real-world physical landmark, terrain feature, building, species, or vessel visible in the slot scene (e.g. "Half Dome cables Yosemite", "Vernal Fall Mist Trail", "Merced River Yosemite Valley", "Bear resistant food canister", "Bryggen Bergen wooden gables").',
-        '3. NEVER include abstract pedagogical words ("module", "overview", "regulation", "legal", "protection", "safety", "guide", "management") or punctuation.',
+        '3. Set "baseLandmarkQuery" to a concise 2-word proper-noun place/landmark fallback query (e.g. "Bryggen Bergen" or "Yosemite Valley") ONLY when the document centers on a single well-known physical landmark, heritage site, or park; set "baseLandmarkQuery" to "" when the project name is an astronomical/idiomatic homonym (such as "Northern Lights" for an industrial facility) or has no single iconic landmark.',
+        '4. NEVER include abstract pedagogical words ("module", "overview", "regulation", "legal", "protection", "safety", "guide", "management") or punctuation.',
         '',
         `Document Title: ${courseTitle}`,
         'Physical Slots:',
@@ -985,8 +1007,13 @@ async function planRunOpenMediaSlotQueries(
         'LOW'
       );
       const parsed = JSON.parse(result.text.trim()) as {
+        baseLandmarkQuery?: string;
         slotQueries?: Array<{ slot?: string; query?: string }>;
       };
+      const cleanBase = String(parsed.baseLandmarkQuery || '')
+        .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
       const bySlot = new Map<string, string>();
       for (const item of parsed.slotQueries || []) {
         const sl = String(item?.slot || '').trim();
@@ -997,7 +1024,9 @@ async function planRunOpenMediaSlotQueries(
         if (sl && q.length >= 3) bySlot.set(sl, q);
       }
       return {
+        courseTitle,
         hasRunSlots: true,
+        baseLandmarkQuery: cleanBase,
         planned: physicalSlots.map((s) => ({
           slot: s.slot,
           query: bySlot.get(s.slot) || s.fallbackQuery,
@@ -1010,7 +1039,9 @@ async function planRunOpenMediaSlotQueries(
   }
 
   return {
+    courseTitle,
     hasRunSlots: true,
+    baseLandmarkQuery: fallbackTwoWordBase,
     planned: physicalSlots.map((s) => ({ slot: s.slot, query: s.fallbackQuery })),
     skippedAbstractSlots,
   };
@@ -1072,6 +1103,8 @@ export async function harvestOpenLicensedMedia(
   const slotQueries: Array<{ slot: string; query: string }> = [];
   let skippedAbstractSlots: string[] = [];
   let hasRunSlots = false;
+  let baseLandmarkQuery = '';
+  let runCourseTitle = '';
 
   if (options.query && options.query.trim()) {
     const targetSlots =
@@ -1086,7 +1119,9 @@ export async function harvestOpenLicensedMedia(
       dryRun,
       visualQa: options.visualQa !== false,
     });
+    runCourseTitle = runPlan.courseTitle;
     hasRunSlots = runPlan.hasRunSlots;
+    baseLandmarkQuery = runPlan.baseLandmarkQuery;
     skippedAbstractSlots = runPlan.skippedAbstractSlots;
     if (runPlan.planned.length > 0) {
       const slotCap = options.maxAssets !== undefined ? Math.max(1, Math.min(12, options.maxAssets)) : 12;
@@ -1203,9 +1238,10 @@ export async function harvestOpenLicensedMedia(
 
   const perSlotQuota =
     slotQueries.length > 1 ? 1 : maxAssets;
+  let cachedBaseLandmarkPool: OpenMediaCandidate[] | null = null;
 
   for (const sq of slotQueries) {
-    if (harvested.length >= maxAssets) break;
+    if (harvested.length >= maxAssets && !baseLandmarkQuery) break;
     const pool: OpenMediaCandidate[] = [];
 
     if (!wmsConsumed && providers.includes('wms')) {
@@ -1258,6 +1294,30 @@ export async function harvestOpenLicensedMedia(
       candidatesInspected += oRes.inspected;
       blockedByLicenseCount += oRes.blockedByLicense;
       pool.push(...oRes.candidates);
+    }
+
+    // 2-word base-landmark fallback when a specific 3-4 word slot query yielded 0 permissive candidates
+    if (
+      pool.length === 0 &&
+      baseLandmarkQuery &&
+      baseLandmarkQuery.toLowerCase() !== sq.query.toLowerCase()
+    ) {
+      if (cachedBaseLandmarkPool === null) {
+        cachedBaseLandmarkPool = [];
+        if (providers.includes('commons')) {
+          const bcRes = await searchWikimediaCommons(baseLandmarkQuery, allowShareAlike);
+          candidatesInspected += bcRes.inspected;
+          blockedByLicenseCount += bcRes.blockedByLicense;
+          cachedBaseLandmarkPool.push(...bcRes.candidates);
+        }
+        if (providers.includes('openverse')) {
+          const boRes = await searchOpenverseImages(baseLandmarkQuery, allowShareAlike);
+          candidatesInspected += boRes.inspected;
+          blockedByLicenseCount += boRes.blockedByLicense;
+          cachedBaseLandmarkPool.push(...boRes.candidates);
+        }
+      }
+      pool.push(...cachedBaseLandmarkPool);
     }
 
     pool.sort((a, b) => b.score - a.score);
@@ -1341,7 +1401,7 @@ export async function harvestOpenLicensedMedia(
             input: [
               {
                 type: 'text',
-                text: `Candidate visual reference "${cand.title}" for topic "${sq.query}".`,
+                text: `Candidate visual reference "${cand.title}"${runCourseTitle ? ` for document "${runCourseTitle}"` : ''} (target subject: "${sq.query}").`,
               },
               {
                 type: 'image',
@@ -1354,19 +1414,19 @@ export async function harvestOpenLicensedMedia(
               is_text_document_or_chart: {
                 type: 'noul',
                 instructions:
-                  'Is this image primarily a scanned text manuscript, printed page, book cover, data chart, diagram, or logo rather than a photograph or depiction of a real-world place, structure, landscape, vessel, or physical scene?',
+                  'Is this image primarily a scanned text manuscript, printed page, book cover, data chart, diagram, logo, or non-photographic historical painting/drawing/sketch rather than a real-world photograph of a place, structure, landscape, vessel, or physical scene?',
                 trueDescription:
-                  'Scanned manuscript, handwritten or printed text page, book cover, chart, table, diagram, map full of text labels, or logo.',
+                  'Scanned manuscript, printed page, book cover, chart, diagram, map full of text labels, logo, oil painting, watercolor, engraving, or hand-drawn sketch.',
                 falseDescription:
-                  'Photograph or visual depiction of a real-world physical place, architecture, coastline, landscape, facility, or object.',
+                  'Real-world camera photograph of a physical place, architecture, coastline, landscape, facility, wildlife species, or object.',
               },
               ...(sq.query
                 ? {
                     matches_target_subject: {
                       type: 'noul' as const,
-                      instructions: `Does this image clearly and directly depict "${sq.query}" as its main visual subject (rather than an incidental tourist vehicle, random street traffic, crowd portrait, or unrelated nearby building)?`,
-                      trueDescription: `Clearly depicts "${sq.query}" (its distinctive architecture, landscape, infrastructure, or physical environment) as the main subject.`,
-                      falseDescription: `Mainly shows a tourist bus/train, person portrait, unrelated modern street corner, indoor sign, or off-topic object.`,
+                      instructions: `Does this photograph clearly and accurately depict "${sq.query}"${runCourseTitle ? ` in the context of "${runCourseTitle}"` : ''} as its main visual subject? Answer FALSE if it depicts a DIFFERENT named industrial ship/vessel, facility, or landmark belonging to an unrelated company or location (for example, an unrelated cargo ship with a different rotor configuration or a landmark in another country), or if it mainly shows an incidental tourist bus/train, crowd portrait, or unrelated street corner.`,
+                      trueDescription: `Clearly depicts the actual "${sq.query}" landmark, park feature, species, or matching facility/equipment without misrepresenting a different named vessel or unrelated project.`,
+                      falseDescription: `Shows a different named ship/facility from an unrelated company/location, a tourist bus/train, person portrait, unrelated street corner, indoor sign, or off-topic object.`,
                     },
                   }
                 : {}),

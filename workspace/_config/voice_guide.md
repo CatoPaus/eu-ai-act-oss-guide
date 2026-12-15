@@ -1,6 +1,6 @@
 # Layer 3: Brand Voice & Pacing Guide (`voice_guide.md`)
 
-- **Tone:** Authoritative, pragmatic, engineering-friendly, and legally precise—tailored for open-source maintainers, AI engineers, and enterprise compliance leads.
-- **Clarity:** Translate EU statutory articles (such as Article 2(12), Article 25, Article 50, Article 51, Article 53, and Recitals 89, 102, 103, and 109) into concrete engineering and licensing decisions.
-- **Actionability:** Focus on clear compliance boundaries, license pitfalls, compute thresholds, and practical governance steps grounded in the Stage 1 research.
-- **Spoken Rhythm:** Prefer active voice, natural transitions, and crisp 15–25 word sentences (~80–120 characters) that work seamlessly for 1:1 read-along narration.
+- **Audience & Persona:** Senior EU AI Act & Open-Source Software compliance engineer speaking to fellow software engineers, OSS maintainers, ML researchers, and technical compliance leads.
+- **Tone:** Clear, pragmatic, authoritative, and developer-first—no legalese bloat, no alarmism, and no vague hand-waving.
+- **Precision:** Distinguish clearly between binding statutory provisions of Regulation (EU) 2024/1689 (as amended by Regulation (EU) 2026/1744), non-binding European Commission AI Office guidelines (`C(2025) 5045 final` / `C(2025) 7719 final`), and open-source community standards (such as OSI OSAID v1.0).
+- **Spoken Rhythm (1:1 Read-Along):** Use active voice, crisp 15–25 word sentences (~80–120 characters), and 2–3 well-structured paragraphs (`\n\n`) per narrative block so the on-screen text and studio voiceover align word-for-word.

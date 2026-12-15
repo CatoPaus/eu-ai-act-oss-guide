@@ -1,11 +1,11 @@
 # EU AI Act Open-Source Software & Open-Weight GPAI Compliance Studio (`en-US`)
 
 > ### 🌐 Live Interactive Deployment
-> - **🚀 Interactive A2UI v1.0 Studio (Visuals + Audio + Quizzes + PDF Verifier):** [https://catopaus.github.io/eu-ai-act-oss-guide/](https://catopaus.github.io/eu-ai-act-oss-guide/)
+> - **🚀 Interactive A2UI v1.0 Studio (Visuals + Audio + Quizzes + 48 KB PDF Verifier):** [https://catopaus.github.io/eu-ai-act-oss-guide/](https://catopaus.github.io/eu-ai-act-oss-guide/)
 > - **🕸️ OKF v0.3 Compounding Provenance Graph:** [https://catopaus.github.io/eu-ai-act-oss-guide/viz.html](https://catopaus.github.io/eu-ai-act-oss-guide/viz.html)
 > - **🧬 Built Autonomously With:** [`CatoPaus/open-knowledge-studio`](https://github.com/CatoPaus/open-knowledge-studio) (`ICM` · `OKF v0.3` · `A2UI v1.0` · `0` runtime npm dependencies)
 
-Autonomous **OKF v0.3 + A2UI v1.0** legal-engineering compliance studio for **Open-Source Software (`Art. 2(12)`)**, **Value-Chain Carve-Outs (`Art. 25(4)`)**, and **Open-Weight GPAI Models (`Arts. 51–55`)** under **Regulation (EU) 2024/1689**, Digital Omnibus **Regulation (EU) 2026/1744**, European Commission GPAI Guidelines **`C(2025) 5045 final`** (`1/3` training-compute fine-tuning threshold & monetization boundaries), and **`OSAID 1.0`**. Grounded in **19 live-verified primary EU & OSI sources** with **5 text-free `16:9` illustrations**, **13.7 minutes of dual-voice (`en-US`) studio narration**, and **47-node decision-tree flowcharts**.
+Autonomous **OKF v0.3 + A2UI v1.0** legal-engineering compliance studio for **Open-Source Software (`Art. 2(12)`)**, **Value-Chain Carve-Outs (`Art. 25(4)`)**, and **Open-Weight GPAI Models (`Arts. 51–55`)** under **Regulation (EU) 2024/1689**, Digital Omnibus **Regulation (EU) 2026/1744**, European Commission GPAI Guidelines **`C(2025) 5045 final`** (`1/3` training-compute fine-tuning threshold & monetization boundaries), and **`OSAID 1.0`**. Grounded in **31 live-verified primary EU & OSI sources** + **4 EU Publications Office Cellar Open-Data `type: Reference` concepts** with **6 text-free `16:9` `1K` illustrations**, **14.6 minutes of dual-voice (`en-US`) studio narration**, **6 decision-tree Mermaid flowcharts**, and **in-Studio `48 KB` ISO 32000-1 PDF verification**.
 
 ---
 ## Underlying Engine — Open Knowledge Studio (`ICM` · `OKF v0.3` · `A2UI v1.0`)
@@ -13,7 +13,7 @@ Autonomous **OKF v0.3 + A2UI v1.0** legal-engineering compliance studio for **Op
 **Open Knowledge Studio** (`open-knowledge-studio`) is a zero-dependency grounded research, compounding knowledge graph, and interactive surface engine built in TypeScript and Node.js. It unites three open architectural pillars on top of the **Google AI Interactions & Decisions APIs (`/v1beta/interactions` · `/v1beta/decisions`)** and the **Google Gemini 4 Tier Architecture (`gemini-4-hydrogen` · `gemini-4-neon` · `gemini-4-carbon` + `gemini-decision-1`)**—with **zero runtime `npm` dependencies** and **zero external AI orchestration framework bloat**:
 
 1. **Interpretable Context Methodology (`ICM` — [`RinDig/Interpretable-Context-Methodology`](https://github.com/RinDig/Interpretable-Context-Methodology), Jake Van Clief, [`arXiv:2603.16021`](https://arxiv.org/abs/2603.16021)):** A declarative, filesystem-first 4-stage pipeline architecture (`01_research` → `02_script` → `03_visuals` → `04_audio`) where every context layer (`Layers 0–4`), assembled input prompt (`prompt_assembled.md`), reasoning/search trace (`thinking_trace.md`), zero-output-token System-1 decision log (`decision_trace.json`), and handoff artifact lives as plain Markdown, JSON, JPEG/PNG, or WAV on disk, paired with zero-token pipeline status inspection (`npm run cli:status`).
-2. **Open Knowledge Format (`OKF v0.3` — [`open-knowledge-format/open-knowledge-format`](https://github.com/open-knowledge-format/open-knowledge-format)):** Dual-axis primary-registry & cadastral Open-Data reference hydration (`bundle/references/`), grounded provenance (`retrieved_at`, HTTP/HTML/PDF `last_modified`, `CSP: object-src 'none'` inline-viewer detection), structural domain-mismatch auditing, autonomous Turn-2 public evidence-gap resolution (`system_input`), interactive Intermission conflict adjudication (`x-adjudications` via `cli:verify` at `<50ms` / `0` tokens), current-only `trust_tier` gating (`unverified` → `machine-confirmed` → `human-reviewed`), and a compounding multi-concept knowledge graph (`viz.html`).
+2. **Open Knowledge Format (`OKF v0.3` — [`open-knowledge-format/open-knowledge-format`](https://github.com/open-knowledge-format/open-knowledge-format) · [Field Notes — Discussion #49](https://github.com/open-knowledge-format/open-knowledge-format/discussions/49)):** Dual-axis primary-registry & cadastral Open-Data reference hydration (`bundle/references/`), grounded provenance (`retrieved_at`, HTTP/HTML/PDF `last_modified`, `CSP: object-src 'none'` inline-viewer detection), structural domain-mismatch auditing, autonomous Turn-2 public evidence-gap resolution (`system_input`), interactive Intermission conflict adjudication (`x-adjudications` via `cli:verify` at `<50ms` / `0` tokens), current-only `trust_tier` gating (`unverified` → `machine-confirmed` → `human-reviewed`), and a compounding multi-concept knowledge graph (`viz.html`).
 3. **Agent-to-UI (`A2UI v1.0` — [`google/A2UI`](https://github.com/google/A2UI)) & Interactive Co-Architect Studio:** Compiles verified artifacts into declarative RFC 6901 JSON Pointer surfaces (`a2ui_surface.json` / `.jsonl` using `@path`, `@call`, and multi-catalog `@catalogId` bindings) and a self-contained, zero-CDN offline Studio (`a2ui.html`) featuring Stage-1 Intermission source curation & conflict cards with reactive loopback wakeup (`cli:ping-pong`), on-the-fly any-language UI & prosody localization (`_config/locale.json`), visual-QA-verified `16:9` editorial illustrations, locked single/dual-voice studio narration, interactive checklists, case simulators, quizzes, and live knowledge graphs.
 
 ```mermaid
@@ -36,12 +36,34 @@ Explore four end-to-end knowledge studios generated autonomously from this templ
 
 | Domain & Locale | Live Interactive Studio (`A2UI v1.0`) | Live Provenance Graph (`OKF v0.3`) | Source Repository & Primary Registries |
 | :--- | :--- | :--- | :--- |
-| **Northern Lights CO₂ Terminal Øygarden** (`nb-NO` · Industrial CCS & STEM) | [🚀 Open Live Studio](https://catopaus.github.io/northern-lights-co2-terminal-oygarden/) | [🕸️ Knowledge Graph](https://catopaus.github.io/northern-lights-co2-terminal-oygarden/viz.html) | [`CatoPaus/northern-lights-co2-terminal-oygarden`](https://github.com/CatoPaus/northern-lights-co2-terminal-oygarden) — Lovdata, Brreg, Kartverket LiDAR, Havtil, Miljødirektoratet (`41` sources, `15.3 min` dual-voice audio) |
-| **Bryggen in Bergen — UNESCO World Heritage** (`nb-NO` · Cultural Heritage Law) | [🚀 Open Live Studio](https://catopaus.github.io/bryggen-bergen-kulturminne/) | [🕸️ Knowledge Graph](https://catopaus.github.io/bryggen-bergen-kulturminne/viz.html) | [`CatoPaus/bryggen-bergen-kulturminne`](https://github.com/CatoPaus/bryggen-bergen-kulturminne) — Lovdata (*Kulturminneloven*), Brreg, Kartverket LiDAR, Riksantikvaren (`52` sources, `18.0 min` studio audio) |
-| **EU AI Act Open-Source & GPAI Guide** (`en-US` · Supra-National Software Law) | [🚀 Open Live Studio](https://catopaus.github.io/eu-ai-act-oss-guide/) | [🕸️ Knowledge Graph](https://catopaus.github.io/eu-ai-act-oss-guide/viz.html) | [`CatoPaus/eu-ai-act-oss-guide`](https://github.com/CatoPaus/eu-ai-act-oss-guide) — EUR-Lex (`Regulation (EU) 2024/1689` & `2026/1744`), European Commission `C(2025) 5045`, OSI `OSAID 1.0` (`19` sources, `13.7 min` dual-voice audio) |
-| **Yosemite Valley Visitor & Backcountry Safety** (`en-US` · Federal Wilderness Safety) | [🚀 Open Live Studio](https://catopaus.github.io/yosemite-valley-safety/) | [🕸️ Knowledge Graph](https://catopaus.github.io/yosemite-valley-safety/viz.html) | [`CatoPaus/yosemite-valley-safety`](https://github.com/CatoPaus/yosemite-valley-safety) — `36 CFR`, NPS Superintendent's Compendium, USGS Pohono Gage, CDC, NWS (`54` sources, `10.5 min` dual-voice audio) |
+| **Northern Lights CO₂ Terminal Øygarden** (`nb-NO` · Industrial CCS & STEM) | [🚀 Open Live Studio](https://catopaus.github.io/northern-lights-co2-terminal-oygarden/) | [🕸️ Knowledge Graph](https://catopaus.github.io/northern-lights-co2-terminal-oygarden/viz.html) | [`CatoPaus/northern-lights-co2-terminal-oygarden`](https://github.com/CatoPaus/northern-lights-co2-terminal-oygarden) — Lovdata, Brreg, Kartverket LiDAR, Havtil, Miljødirektoratet (`43` sources, `11.8 min` locked `nb-NO` audio) |
+| **Bryggen in Bergen — UNESCO World Heritage** (`nb-NO` · Cultural Heritage Law) | [🚀 Open Live Studio](https://catopaus.github.io/bryggen-bergen-kulturminne/) | [🕸️ Knowledge Graph](https://catopaus.github.io/bryggen-bergen-kulturminne/viz.html) | [`CatoPaus/bryggen-bergen-kulturminne`](https://github.com/CatoPaus/bryggen-bergen-kulturminne) — Lovdata (*Kulturminneloven*), Brreg, Kartverket LiDAR, Riksantikvaren, Commons/Openverse (`56` sources, `19.9 min` dual-voice `nb-NO` audio) |
+| **EU AI Act Open-Source & GPAI Guide** (`en-US` · Supra-National Software Law) | [🚀 Open Live Studio](https://catopaus.github.io/eu-ai-act-oss-guide/) | [🕸️ Knowledge Graph](https://catopaus.github.io/eu-ai-act-oss-guide/viz.html) | [`CatoPaus/eu-ai-act-oss-guide`](https://github.com/CatoPaus/eu-ai-act-oss-guide) — EU Cellar REST API (`Regulation (EU) 2024/1689` & `2026/1744`), European Commission `C(2025) 5045`, OSI `OSAID 1.0` (`31` sources, `14.6 min` dual-voice audio) |
+| **Yosemite Valley Visitor & Backcountry Safety** (`en-US` · Federal Wilderness Safety) | [🚀 Open Live Studio](https://catopaus.github.io/yosemite-valley-safety/) | [🕸️ Knowledge Graph](https://catopaus.github.io/yosemite-valley-safety/viz.html) | [`CatoPaus/yosemite-valley-safety`](https://github.com/CatoPaus/yosemite-valley-safety) — `36 CFR`, NPS Superintendent's Compendium, USGS Pohono Gage, NOAA CNRFC, Commons/Openverse (`59` sources, `11.3 min` dual-voice audio) |
 
-> **1-Click GitHub Pages Deployment Built In:** Every repository created from this template includes [`.github/workflows/pages.yml`](./.github/workflows/pages.yml). Once you push a completed run (`workspace/bundle/a2ui.html`) and set **Settings → Pages → Build and deployment → Source: GitHub Actions**, GitHub automatically serves your self-contained Studio at `/` (and Provenance Graph at `/viz.html`) with **zero duplicate megabytes in Git**.
+> **1-Click GitHub Pages Deployment Built In:** Every repository created from this template includes [`.github/workflows/pages.yml`](./.github/workflows/pages.yml). Once you push a completed run (`workspace/bundle/a2ui.html`) and set **Settings → Pages → Build and deployment → Source: GitHub Actions**, GitHub automatically serves your self-contained Studio at `/`, Provenance Graph at `/viz.html`, and raw `OKF v0.3` Markdown bundle at `/bundle/index.md` with **zero duplicate megabytes in Git** (see our production field notes in [`open-knowledge-format` Discussion #49](https://github.com/open-knowledge-format/open-knowledge-format/discussions/49)).
+
+---
+
+## For AI Architects, Executives & Shareholders — Business Case, Customer Trust & ROI
+
+Most enterprise AI initiatives stall between prototype and revenue for one reason: **company owners, compliance officers, and B2B customers cannot bet their reputation or legal liability on a black-box chatbot that silently guesses.** When two documents disagree, a statute updates, or a neural voice/image model renders a number, standard RAG and single-prompt agents routinely blend facts, invent links, or drift out of compliance without warning.
+
+**Open Knowledge Studio** solves the business-trust bottleneck by turning AI synthesis into an **auditable, repeatable manufacturing line for high-trust knowledge products**:
+
+| Business Dimension | Manual SME & Agency Production | Standard Chatbots / Black-Box RAG | Open Knowledge Studio (`ICM` + `OKF` + `A2UI`) |
+| :--- | :--- | :--- | :--- |
+| **Customer & Auditor Trust** | High, but static PDFs/slides go stale quickly | **Low** — opaque answers, broken links, silent hallucinations | **Verifiable by click** — every claim, diagram & spoken figure links inline to its primary statute, registry, or PDF page |
+| **Liability & Compliance Risk** | Human-reviewed, slow to audit across updates | **High** — silently averages conflicting rules; hard to defend under EU AI Act / sector audits | **Controlled** — conflicts are quarantined for explicit sign-off (`human-reviewed`); downstream synthesis is sealed off from the open web |
+| **Time & Cost per Deliverable** | `4–8 weeks` · `$15,000–$50,000` (SME + writer + designer + voice talent + web dev) | Cheap per chat turn, but **not shippable** as a certified customer product | **`~10 minutes` · `~$1.50` in API compute** for research, verified citations, visuals, dual-voice audio & interactive web app |
+| **Multilingual Market Expansion** | Separate translation, legal check & voice studio per country | Ad-hoc chat translation frequently alters regulated numerals & terms | **Instant localization** — auto-synthesizes regional UI, deterministic number/date speech rules & locked studio voices in any locale |
+| **Regulatory Drift & Maintenance** | Expensive periodic manual re-audits | **Silent decay** until a customer reports wrong advice | **Zero-token drift alerts** — cryptographic `SHA-256` checks flag the exact upstream source that changed so you re-compile in minutes |
+| **IP Ownership & Vendor Lock-In** | Scattered slide decks & agency source files | Locked inside proprietary SaaS seats, vector DBs & framework churn | **100% company-owned Git IP** — `0` runtime dependencies, `0` SaaS subscriptions, MIT-licensed Markdown + single-file offline HTML |
+
+1. **Unlock Revenue in High-Trust Markets:** Sell interactive compliance portals, customer onboarding studios, technical certifications, due-diligence briefings, and sales-enablement hubs into regulated B2B sectors (energy, legal, finance, industrial safety, healthcare, public sector) where buyers reject unverifiable AI summaries.
+2. **Protect Brand Equity & Reduce Regulatory Exposure:** Every published studio carries a machine- and human-verifiable chain of custody — what is verified in primary registries is cited verbatim, and what requires internal sign-off is explicitly flagged rather than guessed.
+3. **Compress Production Economics by >99%:** Ship complete multimodal products (grounded text, interactive checklists, case simulators, architecture diagrams, editorial illustrations, and studio voice narration) on demand instead of waiting weeks on external agencies.
+4. **Build Compounding Knowledge Equity, Not Disposable Chats:** Every verified run enriches a permanent, Git-versioned knowledge graph (`workspace/bundle/`) that your organization owns outright and can deploy anywhere — from public GitHub Pages to air-gapped enterprise intranets.
 
 ---
 
@@ -97,21 +119,41 @@ This repository is designed to serve as an **untouched upstream base template** 
 > * Example: Naming your folder `podcast-studio`, `legal-review`, or `competitor-intel` automatically tailors its Layer 0–3, Stage 1–4, and Phase 5 UI recommendations to those domains.
 
 ```bash
-# 1. Clone this base template repository into a domain-named project directory
+# 1. Create a repo via GitHub's "Use this template" button (or clone directly into a topic-named folder)
 git clone https://github.com/CatoPaus/open-knowledge-studio.git oks-course-studio
 cd oks-course-studio
 
-# 2. Rename 'origin' to 'upstream' (so 'upstream' always points to the untouched base template)
+# 2. (If cloned directly) Rename 'origin' to 'upstream' and point 'origin' to your new repository
 git remote rename origin upstream
-
-# 3. Point 'origin' to your new specialized GitHub repository and push
 git remote add origin https://github.com/CatoPaus/oks-course-studio.git
 git push -u origin main
 
-# 4. Configure your Gemini API key (runs natively on Node.js v22.15+ / v24+ with zero npm install;
+# 3. Configure your Gemini API key (runs natively on Node.js v22.15+ / v24+ with zero npm install;
 #    optionally run `npm install` for local `tsc --noEmit` IDE/typecheck tooling)
 echo 'GEMINI_API_KEY="your-gemini-api-key"' > .env.local
 ```
+
+### Copy-Paste Starter Prompts (Open in Google Antigravity)
+
+Open your topic-named project folder in **Google Antigravity** (`GEMINI.md` + `.agents/` activate the **ICM Co-Architect** automatically, or install globally via `agy plugin install https://github.com/CatoPaus/open-knowledge-studio#feat/antigravity-plugin`) and paste **one** of these three starter prompts:
+
+1. **Interactive Co-Architect Mode (Guided Step-by-Step with `(Recommended)` Choices):**
+   ```text
+   Initialize this Open Knowledge Studio project.
+   ```
+   *(Reads your folder name at `SessionStart`, probes public Open-Data / `robots.txt` feeds, and guides you one stage at a time with domain-tailored `(Recommended)` multiple-choice options — pausing at Stage 1 Intermission for interactive source review.)*
+
+2. **Pre-Approved `(Recommended)` Mode + Human Source Review Gate:**
+   ```text
+   Initialize and run this Open Knowledge Studio project. I approve all (Recommended) options in advance (pause at Stage 1 Intermission for my source review). Output is English.
+   ```
+   *(Auto-selects every `(Recommended)` Open-Data MCP, schema, visual, and voice option, runs Stage 1 + dead-link/CSP remediation, and pauses at the interactive A2UI Intermission Studio until you click **`🚀 Approve & Send to AGY`**.)*
+
+3. **Full Unattended End-to-End Cold Run (Exact Prompt Style Used for the 4 Live Showcases Above):**
+   ```text
+   Initialize and run this Open Knowledge Studio project end-to-end. I approve all (Recommended) options in advance, and you may skip the Stage 1 Intermission pause and verify sources on my behalf (--by "human:Cato-Paus-Skrede") after completing your full pre-verification source audit and remediation. Output is English.
+   ```
+   *(Replace `"human:Cato-Paus-Skrede"` with your reviewer handle and `"Output is English."` with any target language such as `"Output is Norwegian."` — non-English pipelines auto-synthesize `workspace/_config/locale.json`, localized prosody rules, and locked regional/Open-TTS voices while keeping the compiled self-contained `a2ui.html` Studio under 15 MB.)*
 
 ### Pulling Future Engine Upgrades into Specialized Projects
 ```bash
@@ -317,9 +359,31 @@ Because the ICM state lives in plain Markdown and JSON files on disk (`workspace
    ```
    *(Compares [`specification/UPSTREAM_LOCK.json`](./specification/UPSTREAM_LOCK.json) against `RinDig/Interpretable-Context-Methodology`, `open-knowledge-format/open-knowledge-format`, and `google/A2UI` so new protocol releases or upstream convention updates are detected deterministically.)*
 
+### Private Document & `google/langextract` Span-Grounded Ingestion (`cli:ingest`)
+
+To ground Stage 1 research in **private offline PDFs, contracts, SOPs, Markdown specs**, or existing Python **[`google/langextract`](https://github.com/google/langextract)** (`AnnotatedDocument` `.jsonl` / `.json`) exports before running Stage 1, run `npm run cli:ingest`:
+
+```bash
+# 1. Preview chunking plan on a private PDF or folder at 0 token cost (--dry-run)
+npm run cli:ingest -- ./docs/engineering_spec.pdf --dry-run
+
+# 2. Extract verbatim character-grounded spans via Gemini 4 + DP Token-LCS alignment
+#    (any non-verbatim hallucination with charInterval === null is dropped automatically)
+npm run cli:ingest -- ./docs/engineering_spec.pdf --title "Engineering Spec v4.2" --focus "Safety limits and pressure ratings"
+
+# 3. Bridge an existing Python google/langextract .jsonl export at 0 LLM tokens (<50ms)
+npm run cli:ingest -- ./extractions.jsonl --title "Clinical Protocol Extractions"
+```
+
+Every verified span is written into `workspace/bundle/references/<slug>.md` (`type: Reference`, `status: stable`, RFC 5147 `#char=<start>,<end>`, `x-char-interval`, `x-page`, `x-quote`, `x-content-sha256`) and cached in `workspace/_config/ingested_previews.json` so clicking any citation in `a2ui.html` **auto-jumps straight to `[Page N]` and highlights the exact `<mark>` character span**.
+
 ### Multimodal Stage Expansion (`cli:stage3`, `cli:stage4`, `gemini-nano-banana-3`, `gemini-3.8-flash-tts`, Open-TTS & `gemini-api` CLI)
 `src/pipeline/` and `src/interactions/` ship with pre-wired Phase 4 multimodal runners (`runStage3Flow` / `npm run cli:stage3` with `visualQa: true` `gemini-decision-1` scribble gating, and single- or semantic dual-speaker `runStage4Flow` / `npm run cli:stage4` with `/v1beta/voices` persona locking + `ttsProvider: "http"` regional Open-TTS support), Layer 3 `workspace/_config/locale.json` prosody normalization (`prepareTextForStudioTts`), magic-byte binary MIME/extension detection (`detectMediaMimeAndExtension`), and automatic A2UI v1.0 media hydration (`overview_hero_image`, `ModuleCarousel` `16:9` figures, and `SpeechPlayer` studio `<audio>` controls — keeping lossless `1K` JPEG/PNG and `24 kHz` PCM16 WAV masters untouched on disk while non-destructively compacting inline media inside `a2ui_studio.html` to `< 15 MB` via `image/webp` + `audio/mpeg` when `ffmpeg` is on `PATH`, falling back transparently to raw JPEG/WAV inlining when absent, and keeping `a2ui_surface.json` lightweight). Simply add `prompts/03_visuals.md` (`output.format: image`, `visualQa: true`) or `prompts/04_audio.md` (`output.format: audio`, using `voice` for single-speaker or `dialogueMode: "semantic"` + `primaryVoice`/`secondaryVoice` for dual-speaker studio narration) and run:
 ```bash
+# Optional (0 LLM tokens): harvest machine-verified Public Domain / CC0 / CC-BY / open WMS reference seeds
+# into workspace/assets/open_license_manifest.json with SHA-256 provenance & automatic <figcaption> credit
+npm run cli:open-media -- --run <runId>
+
 npm run cli:stage3 -- --dry-run <runId>
 npm run cli:stage3 -- <runId>
 
