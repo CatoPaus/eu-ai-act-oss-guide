@@ -16965,6 +16965,389 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
                 ),
               `P9.ao cleans Markdown/LaTeX in PDF reader claims, isolates cited sentences, aligns per-claim [Page N] badges (p1=${claim1Span?.pageNumber}, p2=${claim2Span?.pageNumber}), and constrains 4-sibling TD / 4-rank LR diagrams inside narrow OKF columns`
             );
+
+            // Phase P9.ap: Keyless Open-Media Harvester (normalizeOpenMediaLicense, ShareAlike default exclusion, coordinate WMS resolver, and manifest SHA-256 provenance)
+            const {
+              extractWorkspaceGeoCoordinates,
+              harvestOpenLicensedMedia,
+              normalizeOpenMediaLicense,
+              resolveRegionalOpenTopoWmsCandidate,
+              stripHtmlAndCleanCredit,
+            } = await import('../pipeline/open-media.js');
+            const { loadVerifiedWorkspaceVisualReferences: loadRefsP9ap } = await import(
+              '../pipeline/stages-multimodal.js'
+            );
+
+            const omPd = normalizeOpenMediaLicense({ rawLicense: 'Public domain' });
+            const omCc0 = normalizeOpenMediaLicense({
+              rawLicense: 'CC0 1.0',
+              licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+            });
+            const omPdm = normalizeOpenMediaLicense({ rawLicense: 'pdm-1.0' });
+            const omUsGov = normalizeOpenMediaLicense({ rawLicense: 'PD-USGov-NPS' });
+            const omCcBy = normalizeOpenMediaLicense({
+              rawLicense: 'by-4.0',
+              licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+            });
+            const omNlod = normalizeOpenMediaLicense({ rawLicense: 'NLOD 2.0' });
+            const omSaDefaultBlocked = normalizeOpenMediaLicense({ rawLicense: 'CC BY-SA 4.0' });
+            const omSaOptIn = normalizeOpenMediaLicense({
+              rawLicense: 'CC BY-SA 4.0',
+              allowShareAlike: true,
+            });
+            const omNdBlocked = normalizeOpenMediaLicense({ rawLicense: 'CC BY-ND 4.0' });
+            const omNcBlocked = normalizeOpenMediaLicense({ rawLicense: 'CC BY-NC 3.0' });
+            const omNonFreeBlocked = normalizeOpenMediaLicense({
+              rawLicense: 'CC BY 4.0',
+              nonFree: 'true',
+            });
+            const cleanedArtist = stripHtmlAndCleanCredit(
+              '<a href="https://commons.wikimedia.org/wiki/User:Archivist">Elena Vance</a> (Own work)'
+            );
+
+            const usgsWms = resolveRegionalOpenTopoWmsCandidate(37.7459, -119.5332);
+            const nordicWms = resolveRegionalOpenTopoWmsCandidate(60.3975, 5.3245);
+
+            const p9apTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oks-p9ap-'));
+            let p9apHarvestRes: Awaited<ReturnType<typeof harvestOpenLicensedMedia>> | null = null;
+            let p9apLoadedCount = 0;
+            let p9apRejectedCount = 0;
+            try {
+              const ws = path.join(p9apTmp, 'workspace');
+              const refsDir = path.join(ws, 'bundle', 'references');
+              fs.mkdirSync(refsDir, { recursive: true });
+              fs.writeFileSync(
+                path.join(refsDir, 'site-cadastre.md'),
+                '---\ntype: Reference\ntitle: Harbor Wharf Cadastre\nstatus: stable\n---\nVerified WGS84 coordinates: 60.3975° N, 5.3245° E.\n',
+                'utf-8'
+              );
+              const detectedCoords = extractWorkspaceGeoCoordinates(ws);
+              assert(
+                detectedCoords !== null &&
+                  Math.abs(detectedCoords.lat - 60.3975) < 0.0001 &&
+                  Math.abs(detectedCoords.lon - 5.3245) < 0.0001,
+                'P9.ap extractWorkspaceGeoCoordinates detects WGS84 decimal coordinates from bundle references'
+              );
+
+              // Valid >= 1024-byte PNG payload so size >= 1 KiB check passes
+              const validPngHeader = Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+                'base64'
+              );
+              const paddedPngA = Buffer.concat([validPngHeader, Buffer.alloc(1200, 0x41)]);
+              const paddedPngB = Buffer.concat([validPngHeader, Buffer.alloc(1200, 0x42)]);
+
+              const origFetchOm = globalThis.fetch;
+              globalThis.fetch = (async (input: string | URL | Request) => {
+                const u = String(input);
+                if (u.includes('wms.geonorge.no')) {
+                  return new Response(paddedPngA, {
+                    status: 200,
+                    headers: { 'content-type': 'image/png' },
+                  });
+                }
+                if (u.includes('commons.wikimedia.org/w/api.php') && u.includes('gsrnamespace=6')) {
+                  return new Response(
+                    JSON.stringify({
+                      query: {
+                        pages: {
+                          '101': {
+                            title: 'File:Historic_Harbor_Gables_1895.png',
+                            imageinfo: [
+                              {
+                                mime: 'image/png',
+                                thumburl: 'https://upload.wikimedia.example/harbor_1895.png',
+                                thumbwidth: 1280,
+                                thumbheight: 800,
+                                descriptionurl:
+                                  'https://commons.wikimedia.org/wiki/File:Historic_Harbor_Gables_1895.png',
+                                extmetadata: {
+                                  LicenseShortName: { value: 'Public domain' },
+                                  Artist: { value: 'Municipal Archive' },
+                                  ObjectName: { value: 'Historic Harbor Gables (1895)' },
+                                },
+                              },
+                            ],
+                          },
+                          '102': {
+                            title: 'File:Viral_ShareAlike_Photo.jpg',
+                            imageinfo: [
+                              {
+                                mime: 'image/jpeg',
+                                thumburl: 'https://upload.wikimedia.example/sa_photo.jpg',
+                                thumbwidth: 1280,
+                                thumbheight: 800,
+                                extmetadata: {
+                                  LicenseShortName: { value: 'CC BY-SA 4.0' },
+                                  Artist: { value: 'Contributor' },
+                                },
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    }),
+                    { status: 200, headers: { 'content-type': 'application/json' } }
+                  );
+                }
+                if (u.includes('commons.wikimedia.org/w/api.php')) {
+                  return new Response(JSON.stringify({ query: { search: [] } }), {
+                    status: 200,
+                    headers: { 'content-type': 'application/json' },
+                  });
+                }
+                if (u.includes('api.openverse.org')) {
+                  return new Response(
+                    JSON.stringify({
+                      results: [
+                        {
+                          title: 'Restricted NonCommercial Photo',
+                          url: 'https://img.example.org/nc.jpg',
+                          foreign_landing_url: 'https://img.example.org/page/nc',
+                          license: 'by-nc',
+                          license_version: '4.0',
+                          creator: 'Photographer',
+                          width: 1200,
+                          height: 800,
+                        },
+                      ],
+                    }),
+                    { status: 200, headers: { 'content-type': 'application/json' } }
+                  );
+                }
+                if (u.includes('upload.wikimedia.example/harbor_1895.png')) {
+                  return new Response(paddedPngB, {
+                    status: 200,
+                    headers: { 'content-type': 'image/png' },
+                  });
+                }
+                return new Response('Not found', { status: 404 });
+              }) as typeof fetch;
+
+              try {
+                p9apHarvestRes = await harvestOpenLicensedMedia({
+                  workspaceRoot: ws,
+                  query: 'Historic Harbor Gables',
+                  slots: ['overview'],
+                  includeMaps: true,
+                  visualQa: false,
+                  maxAssets: 3,
+                });
+              } finally {
+                globalThis.fetch = origFetchOm;
+              }
+
+              const loadedRefs = loadRefsP9ap(ws);
+              p9apLoadedCount = loadedRefs.assets.length;
+              p9apRejectedCount = loadedRefs.rejected.length;
+            } finally {
+              fs.rmSync(p9apTmp, { recursive: true, force: true });
+            }
+
+            assert(
+              omPd.allowed &&
+                omPd.isPublicDomain &&
+                omCc0.allowed &&
+                omCc0.canonicalLicense === 'CC0-1.0' &&
+                omPdm.allowed &&
+                omPdm.canonicalLicense === 'PDM-1.0' &&
+                omUsGov.allowed &&
+                omUsGov.canonicalLicense === 'US-GOV-PD' &&
+                omCcBy.allowed &&
+                omCcBy.canonicalLicense === 'CC-BY-4.0' &&
+                omNlod.allowed &&
+                omNlod.canonicalLicense === 'NLOD-2.0' &&
+                !omSaDefaultBlocked.allowed &&
+                omSaDefaultBlocked.isShareAlike &&
+                omSaOptIn.allowed &&
+                !omNdBlocked.allowed &&
+                !omNcBlocked.allowed &&
+                !omNonFreeBlocked.allowed &&
+                cleanedArtist === 'Elena Vance' &&
+                usgsWms?.license === 'US-GOV-PD' &&
+                nordicWms?.license === 'CC-BY-4.0' &&
+                p9apHarvestRes !== null &&
+                p9apHarvestRes.harvested.length === 2 &&
+                p9apHarvestRes.blockedByLicenseCount === 2 &&
+                p9apLoadedCount === 2 &&
+                p9apRejectedCount === 0,
+              `P9.ap harvests verified PD/CC0/CC-BY/WMS reference images with SHA-256 provenance while filtering -SA (by default), -NC, -ND, and non-free items (harvested=${p9apHarvestRes?.harvested.length}, blocked=${p9apHarvestRes?.blockedByLicenseCount}, loaded=${p9apLoadedCount})`
+            );
+
+            // Phase P9.aq: Abstract legal/software run auto-skip, zero-duplicate shared-landmark slot reuse, and clickable `📷 Visual reference` <figcaption> pill
+            const p9aqTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oks-p9aq-'));
+            try {
+              // 1. Abstract software/compliance run -> 0 photos downloaded, 0 manifest created
+              const absWs = path.join(p9aqTmp, 'abstract_ws');
+              const absRun = 'oss-ai-compliance-1797400000000';
+              const absS2 = path.join(absWs, 'runs', absRun, 'stages', '02_script', 'output');
+              fs.mkdirSync(absS2, { recursive: true });
+              fs.writeFileSync(
+                path.join(absS2, 'script_draft.json'),
+                JSON.stringify({
+                  title: 'AI Act Open-Source Software Compliance Guide',
+                  overviewVisualPrompt: 'Abstract compliance tiers and open-source software repository diagrams',
+                  trainingModules: [
+                    {
+                      title: 'GPAI Model Licensing Exemptions',
+                      visualPrompt: 'Software compliance matrix and open-source governance workflow',
+                    },
+                  ],
+                }),
+                'utf-8'
+              );
+              const absRes = await harvestOpenLicensedMedia({
+                workspaceRoot: absWs,
+                runId: absRun,
+                visualQa: false,
+              });
+
+              // 2. Physical landmark run where 2 slots share the single verified Commons landmark photo -> 1 disk file, slots: ['overview', 'module_01']
+              const physWs = path.join(p9aqTmp, 'phys_ws');
+              const physRun = 'granite-valley-1797400000001';
+              const physS2 = path.join(physWs, 'runs', physRun, 'stages', '02_script', 'output');
+              fs.mkdirSync(physS2, { recursive: true });
+              fs.writeFileSync(
+                path.join(physS2, 'script_draft.json'),
+                JSON.stringify({
+                  title: 'Granite Valley National Park Trail Guide',
+                  overviewVisualPrompt: 'Granite cliff face and valley river meadow',
+                  trainingModules: [
+                    {
+                      title: 'Granite Cliff Cable Ascent',
+                      visualPrompt: 'Steep granite dome trail ascent in national park',
+                    },
+                  ],
+                }),
+                'utf-8'
+              );
+              const validPng1x1 = Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+                'base64'
+              );
+              const sharedLandmarkPng = Buffer.concat([validPng1x1, Buffer.alloc(1250, 0x55)]);
+              const origFetchAq = globalThis.fetch;
+              let physRes: Awaited<ReturnType<typeof harvestOpenLicensedMedia>>;
+              globalThis.fetch = (async (input: string | URL | Request) => {
+                const u = String(input);
+                if (u.includes('commons.wikimedia.org/w/api.php') && u.includes('gsrnamespace=6')) {
+                  return new Response(
+                    JSON.stringify({
+                      query: {
+                        pages: {
+                          '501': {
+                            title: 'File:Granite_Valley_Dome_NPS.png',
+                            imageinfo: [
+                              {
+                                mime: 'image/png',
+                                thumburl: 'https://upload.wikimedia.example/granite_dome.png',
+                                thumbwidth: 1280,
+                                thumbheight: 720,
+                                descriptionurl:
+                                  'https://commons.wikimedia.org/wiki/File:Granite_Valley_Dome_NPS.png',
+                                extmetadata: {
+                                  LicenseShortName: { value: 'PD-USGov-NPS' },
+                                  Artist: { value: 'National Park Service' },
+                                  ObjectName: { value: 'Granite Valley Dome' },
+                                },
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    }),
+                    { status: 200, headers: { 'content-type': 'application/json' } }
+                  );
+                }
+                if (u.includes('commons.wikimedia.org/w/api.php')) {
+                  return new Response(JSON.stringify({ query: { search: [] } }), {
+                    status: 200,
+                    headers: { 'content-type': 'application/json' },
+                  });
+                }
+                if (u.includes('api.openverse.org')) {
+                  return new Response(JSON.stringify({ results: [] }), {
+                    status: 200,
+                    headers: { 'content-type': 'application/json' },
+                  });
+                }
+                if (u.includes('upload.wikimedia.example/granite_dome.png')) {
+                  return new Response(sharedLandmarkPng, {
+                    status: 200,
+                    headers: { 'content-type': 'image/png' },
+                  });
+                }
+                return new Response('Not found', { status: 404 });
+              }) as typeof fetch;
+              try {
+                physRes = await harvestOpenLicensedMedia({
+                  workspaceRoot: physWs,
+                  runId: physRun,
+                  visualQa: false,
+                });
+              } finally {
+                globalThis.fetch = origFetchAq;
+              }
+              const loadedPhysRefs = loadRefsP9ap(physWs);
+
+              // 3. Clickable `📷 Visual reference` <figcaption> pill in studio.js
+              const makeMiniEl = (tag: string): any => ({
+                tagName: tag.toUpperCase(),
+                className: '',
+                href: '',
+                target: '',
+                rel: '',
+                title: '',
+                textContent: '',
+                children: [] as any[],
+                appendChild(child: any) {
+                  this.children.push(child);
+                  return child;
+                },
+              });
+              const p9aqHooks: Record<string, any> = {};
+              // eslint-disable-next-line no-new-func
+              new Function('window', 'document', A2UI_STUDIO_JS)(
+                { A2UI_SURFACE_PAYLOAD: {}, __ICM_TEST_HOOKS__: p9aqHooks },
+                {
+                  createElement: makeMiniEl,
+                  createTextNode: (txt: string) => ({ nodeType: 3, textContent: txt }),
+                }
+              );
+              const figCap = makeMiniEl('figcaption');
+              p9aqHooks.appendVisualAttributionBadge(figCap, {
+                license: 'CC-BY-4.0',
+                title: 'Historic Gables',
+                author: 'Elena Vance',
+                sourceUrl: 'https://commons.wikimedia.org/wiki/File:Historic_Gables.jpg',
+              });
+              const badgeSpan = figCap.children[0];
+              const badgeLink = badgeSpan?.children?.[0];
+
+              assert(
+                absRes.skippedAbstractSlots.length === 2 &&
+                  absRes.harvested.length === 0 &&
+                  !fs.existsSync(absRes.manifestPath) &&
+                  physRes.harvested.length === 1 &&
+                  physRes.reusedSlotMappings.length === 1 &&
+                  physRes.reusedSlotMappings[0].slot === 'module_01' &&
+                  loadedPhysRefs.assets.length === 1 &&
+                  Array.isArray(loadedPhysRefs.assets[0].slots) &&
+                  loadedPhysRefs.assets[0].slots.includes('overview') &&
+                  loadedPhysRefs.assets[0].slots.includes('module_01') &&
+                  badgeSpan?.className === 'a2ui-visual-ref-attribution' &&
+                  badgeLink?.className === 'a2ui-visual-ref-link' &&
+                  badgeLink?.target === '_blank' &&
+                  badgeLink?.rel === 'noopener noreferrer' &&
+                  String(badgeLink?.textContent || '').includes(
+                    '📷 Visual reference: Historic Gables — Elena Vance (CC-BY-4.0)'
+                  ) &&
+                  /a\.a2ui-visual-ref-link\s*\{/.test(A2UI_STUDIO_CSS),
+                `P9.aq auto-skips abstract legal/software slots (${absRes.skippedAbstractSlots.length}), deduplicates shared landmark slots (${JSON.stringify(loadedPhysRefs.assets[0]?.slots)}), and renders clickable 📷 Visual reference <figcaption> pill`
+              );
+            } finally {
+              fs.rmSync(p9aqTmp, { recursive: true, force: true });
+            }
           }
         }
       }
