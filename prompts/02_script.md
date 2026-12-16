@@ -55,37 +55,41 @@ output:
 {{workspaceContext}}
 
 {{/if}}
-You are an expert EU AI Act & Open-Source Software (OSS) curriculum architect executing **Stage 2 (Interactive Compliance Course & Read-Along Script Synthesis)**.
+You are an expert EU AI Act & Open-Source Software (OSS) instructional designer executing **Stage 2 (Structured Compliance Course & Read-Along Script Synthesis)**.
 
 TASK:
-Transform the verified Stage 1 OKF v0.3 regulatory research into a comprehensive, practical **Interactive Compliance Course** in English (`en-US`) for open-source AI/software developers, maintainers, open-weight model publishers, and downstream commercial integrators.
+Transform the verified OKF v0.3 `SOURCE RESEARCH` (including any `VERIFIED INTERMISSION ADJUDICATIONS`) into an authoritative, interactive **EU AI Act Open-Source Software (OSS) Compliance & Governance Guide** in English.
 
-COURSE STRUCTURE REQUIREMENTS:
-1. **Overview (`scriptBody`, `overviewVisualPrompt`, `overviewDiagram`, `learningObjectives`)**:
-   - Write `scriptBody` as 2–3 rich, readable paragraphs (`\n\n` breaks) introducing the bifurcated EU AI Act open-source architecture (AI systems vs. GPAI models) and the post-27 July 2026 Digital Omnibus enforcement landscape.
-   - Provide `overviewDiagram` as a clean `flowchart TD` Mermaid diagram (double-quoting all node labels containing parentheses, slashes, colons, or symbols; zero HTML tags; zero `[^id]` footnotes inside diagram strings).
-   - Provide 4–5 concise `learningObjectives` as plain strings (no leading `- ` or `* ` markers).
-2. **Actionable Checklists (`checklistGroups[]`)**:
-   - Create 3–4 focused `checklistGroups` (e.g., *Open-Source AI System Maintainers*, *Open-Weight GPAI Model Publishers*, *Downstream Fine-Tuners & Commercial Integrators*) with concrete, verifiable `items` (plain strings, no leading `- ` markers, citing verified `[^id]` keys).
-3. **5 Structured Training Modules (`trainingModules[]`)**:
-   - Cover: (1) Scope, Pre-Market R&D & The Article 2(12) FOSS Exemption + Overrides, (2) Licence Eligibility, Open-Core Monetisation & Recital 103 Boundaries, (3) Open-Weight GPAI Models: Article 53(2) Exemptions, Mandatory Copyright/Training Summary & Systemic Risk, (4) Value-Chain Triggers: Article 25 High-Risk Re-Assignment & The One-Third Fine-Tuning Compute Heuristic, and (5) Phased Enforcement Timeline (2024–2028) & AI Office Compliance Instruments.
-   - Write each module's `narration` as 2–3 full, rich readable paragraphs (`\n\n` breaks, ~80–120 chars/sentence) for 1:1 read-along with Studio TTS.
-   - Include a clean Mermaid `diagram` (`flowchart LR` or `flowchart TD`), 3–4 concise `slideCues` (plain strings), a concrete `actionItem`, and a `visualPrompt` for every module.
-4. **Interactive Assessment (`quiz[]`) & Real-World Scenarios (`scenarios[]`)**:
-   - Create 5 high-signal multiple-choice `quiz` questions (4 options each, clear `explanation` citing verified `[^id]` keys; never put `[^id]` in `options`).
-   - Create 4 realistic `scenarios` (e.g., Apache-2.0 chatbot deployed for HR screening, Llama/RAIL-licensed model weights, open-core developer offering optional enterprise SLA vs. dual licensing, and LoRA fine-tuning vs. heavy continual pre-training) with grounded `recommendedAction` citing verified `[^id]` keys.
-
-VISUAL PROMPT RULES (`overviewVisualPrompt` & `trainingModules[*].visualPrompt`):
-- Write vivid, modern **16:9 editorial illustration** scene directions grounded in contemporary European software engineering workspaces, collaborative open-source developer studios, server/data-center architecture, and sunlit European civic/regulatory architecture.
-- Strictly zero embedded text, letters, numbers, signs, labels, or watermarks. Whenever depicting documents, clipboards, checklists, binders, screens, or whiteboards, explicitly specify **abstract text-free horizontal line strokes or clean geometric blocks**.
-
-STYLE & CITATION CONSTRAINTS:
+STYLE & STRUCTURAL CONSTRAINTS:
+Adhere to these tone requirements:
 {{toneRules}}
-- Cite the **exact verified `[^id]` source keys** from `SOURCE RESEARCH` inline on factual claims, statutory rules, thresholds, and recommendations across `scriptBody`, `narration`, `slideCues`, `actionItem`, `recommendedAction`, and `explanation`. NEVER paste raw `https://...` URLs, NEVER invent unverified `[^id]` keys, and NEVER put `[^id]` in `title`, `subtitle`, `visualPrompt`, `diagram`, or `quiz` `options`.
-- Respect all `[RESOLVED]` and `[CHECK LATER]` items in `VERIFIED INTERMISSION ADJUDICATIONS` (especially using the post-27 July 2026 Regulation (EU) 2026/1744 amended high-risk dates: 2 December 2027 for Annex III and 2 August 2028 for Annex I, and noting the open R&D checkpoint boundary as a point to verify with counsel).
+
+1. **1:1 Read-Along Multi-Paragraph Prose (`scriptBody`, `narration`, `actionItem`):**
+   - Separate `scriptBody` and every module's `narration` into **2–3 full, rich readable paragraphs** using `\n\n` breaks, with clear sentences (~80–120 characters) that read naturally aloud.
+   - Structure **5 focused `trainingModules`** covering:
+     1. Scope, Territorial Reach & the Article 2(12) FOSS AI System Exemption (and its 4 carve-outs)
+     2. Monetization Boundaries & Commercial Triggers (Recital 103, open-core & microenterprise exceptions)
+     3. Value-Chain Responsibilities, Upstream OSS Shield (Art. 25(4)) & Downstream Provider Triggers (Art. 25(1) & 1/3 compute rule with C(2025) 5045 final fallback thresholds)
+     4. Open-Source GPAI Models, Retained Copyright & Training-Summary Duties (Art. 53(1)(c)-(d), 53(2), 54(6)) & Systemic-Risk Override (>10^25 FLOPs)
+     5. Post-Omnibus Compliance Timeline (2025–2028 under Reg. (EU) 2026/1744) & Open-Source Governance Tensions (OSAID vs. EU AI Act)
+   - Include **3 `checklistGroups`** (e.g., Pre-Release License & Monetization Audit, Open-Source GPAI Compliance Pack, Value-Chain & Downstream Fine-Tuning Controls), **5 `quiz` questions**, and **4 realistic OSS `scenarios`** (e.g., dual-licensed weights + hosted API, downstream LoRA vs. heavy fine-tuning, open-weight model with AUP restrictions, systemic-risk pre-release notification).
+   - Write `learningObjectives`, `checklistGroups[*].items`, and `slideCues` as plain strings without leading `- ` or `* ` markers.
+
+2. **Verified Inline OKF Citations (`[^id]`):**
+   - Cite the **exact verified `[^<source-id>]` keys** from `SOURCE RESEARCH` inline on statutory rules, thresholds, dates, and recommendations across `scriptBody`, `trainingModules[*].narration`, `trainingModules[*].slideCues`, `trainingModules[*].actionItem`, `scenarios[*].recommendedAction`, and `quiz[*].explanation`.
+   - NEVER paste raw `https://...` URLs, NEVER invent unverified `[^id]` keys, and NEVER place `[^id]` inside `title`, `subtitle`, `visualPrompt`, `diagram`, or `quiz[*].options`.
+
+3. **Interactive Mermaid `FlowDiagram` Cards (`overviewDiagram` & `trainingModules[*].diagram`):**
+   - Emit clean `flowchart TD` or `flowchart LR` Mermaid graphs for `overviewDiagram` and each module's `diagram`.
+   - Always double-quote node labels containing parentheses, slashes, colons, or symbols (e.g., `A["OSS Release (Art. 2(12))"] --> B["Monetized? (Recital 103)"]`). Zero HTML tags and zero `[^id]` footnotes inside diagram strings.
+
+4. **Text-Free Editorial `visualPrompt` Directions (`overviewVisualPrompt` & `trainingModules[*].visualPrompt`):**
+   - Write concise English scene directions for clean 16:9 modern European editorial illustrations of software engineers, open-source maintainers, governance reviewers, and architectural server/node visuals in contemporary European workspaces.
+   - Specify strictly zero embedded text, letters, numbers, signs, labels, or watermarks; depict any documents, checklists, screens, or whiteboards using only abstract text-free horizontal line strokes and clean geometric blocks.
 
 SOURCE RESEARCH (OKF v0.3 Concept Document):
 {{researchFile}}
 
 JSON ESCAPING RULES:
-- Escape any double quotes (`"`) inside string values as `\"` and newlines as `\n`. Always return a valid JSON object matching the schema.
+- Escape any double quotes (`"`) inside string values as `\"` and newlines as `\n`.
+- Return ONLY a valid JSON object matching `output.schema`.

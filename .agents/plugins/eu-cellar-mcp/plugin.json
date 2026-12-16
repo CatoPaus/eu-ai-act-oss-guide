@@ -1,8 +1,8 @@
 {
   "name": "eu-cellar-mcp",
-  "displayName": "EU Publications Office Cellar Open Data",
-  "description": "Zero-dependency MCP server and OKF v0.3 sync tool for EU Official Journal legislation via the EU Publications Office Cellar REST API.",
+  "displayName": "EU Publications Office CELLAR Open Data MCP",
+  "description": "Zero-dependency keyless Open Data MCP plugin that fetches official EU legislation XHTML from EU Publications Office CELLAR (publications.europa.eu) and distills targeted provisions into OKF v0.3 Reference documents.",
   "author": "Open Knowledge Studio",
-  "homepage": "https://publications.europa.eu/en/web/eu-vocabularies/cellar",
+  "homepage": "https://publications.europa.eu/",
   "repository": "https://github.com/CatoPaus/open-knowledge-studio"
 }

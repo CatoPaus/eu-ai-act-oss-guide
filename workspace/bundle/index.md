@@ -7,5 +7,5 @@ license: Apache-2.0
 
 # Subdirectories
 
-* [references](references/index.md) - 4 concept(s) including EU AI Act: Entry into Force and Application Timeline (Article 113), EU AI Act: General-Purpose AI (GPAI) Models and Open-Source Exemptions (Articles 53–55), EU AI Act: Open-Source Scope and Exemptions (Recital 102, Recital 103, Recital 104, Article 2)...
-* [research](research/index.md) - Authoritative regulatory synthesis of EU AI Act (Regulation (EU) 2024/1689, as amended by Regulation (EU) 2026/1744) open-source software and open-weight GPAI model exemptions, mandatory obligations, value-chain modification triggers, AI Office guidance, and unresolved interpretive gaps.
+* [references](references/index.md) - 3 concept(s) including Regulation (EU) 2024/1689 — Articles 51, 53, 54 and 113 (GPAI Open-Source Rules and Application Timeline), Regulation (EU) 2024/1689 — Recitals 89, 102, 103, 104 and 112 (Free and Open-Source Software), Regulation (EU) 2024/1689 — Articles 2 and 25 (Scope and AI Value Chain)
+* [research](research/index.md) - Authoritative statutory and regulatory analysis of how Regulation (EU) 2024/1689 and Regulation (EU) 2026/1744 (Digital Omnibus on AI) govern free and open-source AI systems, value-chain components, and general-purpose AI models.
