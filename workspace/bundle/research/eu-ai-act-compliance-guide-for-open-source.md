@@ -179,7 +179,7 @@ sources:
     mime_type: application/pdf
     retrieved_at: 2026-12-15T15:56:46Z
     last_modified: 2025-10-31T15:39:41Z
-x-adjudications:
+x-okstudio-adjudications:
   - id: item-1-discrepancy
     number: 1
     kind: source-switch

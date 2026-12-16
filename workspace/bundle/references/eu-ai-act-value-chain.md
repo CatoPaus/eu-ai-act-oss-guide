@@ -15,8 +15,8 @@ sources:
     mime_type: application/xhtml+xml
     retrieved_at: 2026-12-15T15:46:22Z
     last_modified: 2024-10-17T11:39:20Z
-    x-content-sha256: 90cf961555fdcb9ca3f5de0513a92015e6cf7150acec889636ca083e132b79a0
-    x-etag: ROb-20260904204817519
+    x-okstudio-content-sha256: 90cf961555fdcb9ca3f5de0513a92015e6cf7150acec889636ca083e132b79a0
+    x-okstudio-etag: ROb-20260904204817519
 x-license: EU Official Journal Public Domain / CC BY 4.0 (Publications Office of the EU)
 ---
 
