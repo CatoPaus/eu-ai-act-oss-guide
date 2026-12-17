@@ -7,5 +7,5 @@ license: Apache-2.0
 
 # Subdirectories
 
-* [references](references/index.md) - 4 concept(s) including Regulation (EU) 2024/1689 — Articles 51–55 (General-Purpose AI Models & Open-Source Exemptions), Regulation (EU) 2024/1689 — Article 2 (Scope & Open-Source Exemption) and Recitals 102–104, Regulation (EU) 2024/1689 — Articles 99, 101, and 113 (Penalties, GPAI Fines & Application Timeline)...
-* [research](research/index.md) - Statutory and European Commission guidance analysis of Regulation (EU) 2024/1689 (including July 2026 AI Omnibus amendments) governing free and open-source AI systems, open-source GPAI models, value-chain modifiers, penalties, and compliance timelines.
+* [references](references/index.md) - 4 concept(s) including Regulation (EU) 2024/1689 — Chapter V GPAI & Open-Source Model Obligations (Articles 51, 53, 54, 55), Regulation (EU) 2024/1689 — Article 2 Scope & Open-Source Recitals (102–104), Regulation (EU) 2024/1689 — Application Timeline, Transitional Rules & GPAI Fines (Articles 101, 111, 113)...
+* [research](research/index.md) - Authoritative statutory and regulatory compliance analysis of Regulation (EU) 2024/1689 (as amended in July 2026) and European Commission AI Office guidance governing free and open-source AI systems, General-Purpose AI (GPAI) models, open-source components, value-chain modifiers, and enforcement.

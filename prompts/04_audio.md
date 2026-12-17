@@ -7,7 +7,7 @@ primaryVoice: "Sulafat"
 primaryRole: "Warm pedagogical guide for everyday engineering context, practical explanation, and actionable takeaways."
 secondarySpeaker: "Specialist"
 secondaryVoice: "Charon"
-secondaryRole: "Calm, authoritative EU regulatory and legal specialist who steps in specifically for binding statutory articles, compliance deadlines, and penalty ceilings."
+secondaryRole: "Calm, authoritative regulatory specialist who steps in specifically for binding statutory duties, legal thresholds, and enforcement penalties."
 audioMimeType: "audio/wav"
 sampleRate: 24000
 audioQa: true

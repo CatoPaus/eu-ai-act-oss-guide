@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { DECISIONS_API_URL, DEFAULT_EN_UI_LOCALE, DEFAULT_ICM_LOCALE, DEFAULT_LOCKED_VOICE_VERBATIM_STYLE, DEFAULT_WAV_TRAILING_SILENCE_MS, FLASH_TTS_TERMINAL_PAUSE_TAG, GEMINI_4_CARBON_MODEL, GEMINI_4_HYDROGEN_MODEL, GEMINI_4_NEON_MODEL, GEMINI_DECISION_FALLBACK_MODEL, GEMINI_DECISION_MODEL, GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_URL, type IcmLocalePack, MAX_TTS_CHARS_PER_CALL, VOICES_API_URL, buildGoogleDecisionsRequestBody, buildInteractionInputSteps, buildJevDecisionsRequestBody, buildOpenAiDecisionsRequestBody, buildTtsSegmentAudioQaSpec, buildVoiceLockQaSpec, clampThinkingLevelForModel, computeEffectiveTtsSpokenLength, computeVoiceLockFingerprint, condenseVoiceDesignPromptForRetry, createPromptedVoice, deleteStoredVoice, detectAbruptWavSpeechCutoff, detectMediaMimeAndExtension, ensureFlashTtsTerminalPauseTag, ensureWavTrailingSilence, ensureWorkspaceLockedVoice, evaluateDecisions, evaluateTtsSegmentAudioQaAnswers, evaluateVoiceLockQaAnswers, generateFlashTtsAudioInteraction, getPrebuiltStudioVoiceProfile, inferBcp47LanguageCode, isCustomVoiceId, isPrebuiltStudioVoiceName, loadDotEnvIfExists, loadStagePromptContract, loadWorkspaceLocale, mergeIcmLocalePack, normalizeDecisionAnswers, normalizeGemini4ModelId, parseWavMetadata, prepareFlashTtsLeafTranscript, renderPromptTemplate, resampleWav16BitMono, resolveOksModelStack, resolveWorkspaceLocalePath, routeStageComputeWithDecision, saveWorkspaceLocale, selectGemini4TierModel, splitTtsTranscriptIntoSafeChunks, streamGemini4Interaction, supportsMidConversationSystemInput, sanitizeStyleForLockedVoice, unwrapUtteranceFinalParenthetical, verifyVoiceLockSampleLexicalIntegrity, wrapPcm16InWavHeader } from '../interactions/index.js';
 import { type OkfAdjudicationItem, appendBundleLog, applyIntermissionAdjudications, cleanGroundingLinks, curateOkfSources, decodeHtmlEntities, enrichBareDomainSourceTitle, extractHtmlModifiedFromSnippet, extractHtmlTitleFromSnippet, extractIntermissionAdjudications, extractPdfModifiedFromLatin1, findTrailingRelatedConceptsHeadingIndex, formatSourceUrlMiddleEllipsis, generateSourceSlugId, getCanonicalSourceDedupeKeys, getOkfTrustTier, healOrphanOkfFootnotes, inferSourceMimeTypeFromUrl, injectBidirectionalBundleLinks, inspectReferenceExtractionIntegrity, inspectSourceDomainProvenance, isDynamicClockEchoLastModified, isInternalConceptLinkBullet, isLowSignalGroundingUrl, isMultiRecordArchiveUrl, isOkfBlank, isOkfStale, isOkfStatusCurrent, isPdfBlockedByBrowserCsp, mergeConceptDocuments, mergeStage1PublicGapAddendum, normalizeCanonicalSourceUrl, normalizeHttpMimeType, normalizeOkfActor, normalizeOkfSources, normalizeOkfTags, parseOkfDocument, parseOkfTimestampMs, parsePdfDateToIso, regenerateBundleIndexes, resolveRedirect, sanitizeDominantScriptBpeOutliers, serializeOkfDocument, shouldUpgradeSourceTitle, stripTrailingEmptyCitationSection, stripTrailingPortalViewChrome, syncRunToBundle, transliterateNordicAscii, truncateSlugAtWordBoundary, unwrapFencedOkfFrontmatter, validateOkfBundle } from '../okf/index.js';
 import { OKF_VIZ_CSS, OKF_VIZ_JS, detectIcmDomainMode, detectIcmLanguage, generateBundleVisualization, walkBundleConcepts } from '../viz/index.js';
-import { A2UI_BASIC_CATALOG_ID, A2UI_ICM_CATALOG_ID, A2UI_PING_PONG_MAX_HEADER_SIZE, A2UI_STUDIO_CSS, A2UI_STUDIO_JS, type A2uiEnvelopeMessage, type A2uiUpdateComponentsMessage, type A2uiUpdateDataModelMessage, DEFAULT_MAX_ARTIFACT_AUDIO_BYTES, DEFAULT_TARGET_ARTIFACT_HTML_BYTES, cleanChecklistLabel, closeActiveA2uiPingPongListener, extractChecklistGroupsFromMarkdown, extractDiagramsFromMarkdown, generateA2uiSurface, hasAntigravityBrowserCapability, isAllowedA2uiMediaUrl, normalizeStage2ForA2ui, normalizeVerdictStatus, setJsonPointer, startA2uiPingPongListener, syncA2uiToArtifactDir, validateA2uiSurfaceMessages } from '../a2ui/index.js';
+import { A2UI_BASIC_CATALOG_ID, A2UI_ICM_CATALOG_ID, A2UI_PING_PONG_MAX_HEADER_SIZE, A2UI_STUDIO_CSS, A2UI_STUDIO_JS, type A2uiEnvelopeMessage, type A2uiUpdateComponentsMessage, type A2uiUpdateDataModelMessage, DEFAULT_MAX_ARTIFACT_AUDIO_BYTES, DEFAULT_TARGET_ARTIFACT_HTML_BYTES, cleanChecklistLabel, closeActiveA2uiPingPongListener, extractChecklistGroupsFromMarkdown, extractDiagramsFromMarkdown, generateA2uiSurface, hasAntigravityBrowserCapability, isAllowedA2uiMediaUrl, normalizeStage2ForA2ui, normalizeVerdictStatus, setJsonPointer, startA2uiPingPongListener, syncA2uiToArtifactDir, validateA2uiCallAgentFunctionMessage, validateA2uiSurfaceMessages } from '../a2ui/index.js';
 import { checkOkfBundleDrift, checkUpstreamSpecs, computeNormalizedSourceSha256, formatIcmPipelineStatus, formatOkfBundleDrift, getIcmPipelineStatus, getOkfBundleInventory, validateIcmWorkspace } from '../ops/index.js';
 import { type VerifyOkfOptions, buildDefaultVoiceLockPrompt, buildStage2AdjudicationsPreamble, classifyBlockRegisterHeuristic, directSemanticDualVoiceAssignment, enforceSemanticDualVoiceSlotBalance, ensureWorkspaceLocaleConfig, extractAttestedDottedAbbreviations, healTrailingUnclosedParenthesis, loadWorkspaceLayers, loadWorkspaceLayersWithDecisionRanking, mergeConsecutiveSpeakerTurns, prepareTextForStudioTts, resolveDownstreamRunId, resolveStage1PublicGapsFlow, resolveStage4LanguageCode, resolveStage4VoiceDesignPrompt, runStage1Flow, runStage2Flow, runStage3Flow, runStage4Flow, sanitizeSpokenJson, sanitizeTtsStyleInstruction, segmentStage4DialogueTurns, selectStage1GapCandidates, stripTrailingJsonDelimiterLeak, verifyOkfConcept } from '../pipeline/index.js';
 
@@ -1090,6 +1090,97 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
       studioHooks.isAllowedMediaUrl('tts://foo') === false &&
       studioHooks.isAllowedMediaUrl('https://a2ui.org/demo.mp3') === true,
     'A2UI_STUDIO_JS evaluates v1.0 @path, formatString, @index(offset), updateDataModel null deletion, media URL allowlist, and preserveLeadingH1'
+  );
+
+  // Verify A2UI v1.0 Dec 2026 spec updates: JSON Pointer normalization (`//a//b/` & `.`), DynamicString coercion,
+  // `formatString` `${@index()}` & `${null}`, `deleteSurface` idempotency + surfaceId reuse, `callAgentFunction` `@`-prefix guard,
+  // and `icm-okf-v0.3/catalog.json` self-contained `anyComponent` (`VerdictScorecard`) + relative `common_types.json` refs
+  hookSurface.dataModel.coercion = {
+    flag: true,
+    count: 42,
+    arr: [1, 2],
+    obj: { k: 'v' },
+    nil: null,
+  };
+  const fmtParensAndNull = studioHooks.resolveDynamic(
+    { '@call': 'formatString', args: { value: 'Item ${@index()}/${@index(offset:1)}${null}' } },
+    hookSurface,
+    undefined,
+    4
+  );
+  const icmCatalogDisk = JSON.parse(
+    fs.readFileSync(
+      path.resolve(process.cwd(), 'specification', 'v1_0', 'catalogs', 'icm-okf-v0.3', 'catalog.json'),
+      'utf-8'
+    )
+  );
+  const icmAnyCompRefs = (icmCatalogDisk?.$defs?.anyComponent?.oneOf || []).map((x: any) => x?.$ref);
+  const deleteIdempotentCheck = validateA2uiSurfaceMessages([
+    { version: '1.0', deleteSurface: { surfaceId: 'never_created' } },
+    {
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'reusable_s1',
+        catalogId: A2UI_BASIC_CATALOG_ID,
+        components: [{ id: 'root', component: 'Text', text: 'First' }],
+      },
+    },
+    { version: '1.0', deleteSurface: { surfaceId: 'reusable_s1' } },
+    { version: '1.0', deleteSurface: { surfaceId: 'reusable_s1' } },
+    {
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'reusable_s1',
+        catalogId: A2UI_BASIC_CATALOG_ID,
+        components: [{ id: 'root', component: 'Text', text: 'Reused' }],
+      },
+    },
+  ]);
+  assert(
+    studioHooks.resolvePointer(hookSurface.dataModel, '//meta//title/') === 'Åpen Kunnskap' &&
+      studioHooks.resolvePointer(hookSurface.dataModel, '.', { scopedVal: 99 })?.scopedVal === 99 &&
+      studioHooks.resolveDynamicString({ '@path': '/coercion/flag' }, hookSurface) === 'true' &&
+      studioHooks.resolveDynamicString({ '@path': '/coercion/count' }, hookSurface) === '42' &&
+      studioHooks.resolveDynamicString({ '@path': '/coercion/arr' }, hookSurface) === '[1,2]' &&
+      studioHooks.resolveDynamicString({ '@path': '/coercion/obj' }, hookSurface) === '{"k":"v"}' &&
+      studioHooks.resolveDynamicString({ '@path': '/coercion/nil' }, hookSurface) === null &&
+      fmtParensAndNull === 'Item 4/5' &&
+      deleteIdempotentCheck.valid === true &&
+      validateA2uiCallAgentFunctionMessage({
+        version: '1.0',
+        callAgentFunction: {
+          surfaceId: 's1',
+          functionCallId: 'c1',
+          callFunction: { '@call': '@index' },
+        },
+      }).valid === false &&
+      validateA2uiCallAgentFunctionMessage({
+        version: '1.0',
+        callAgentFunction: {
+          surfaceId: 's1',
+          functionCallId: 'c2',
+          callFunction: { '@call': '@custom' },
+        },
+      }).valid === false &&
+      validateA2uiCallAgentFunctionMessage({
+        version: '1.0',
+        callAgentFunction: {
+          surfaceId: 's1',
+          functionCallId: 'c3',
+          callFunction: { '@call': '' },
+        },
+      }).valid === false &&
+      validateA2uiCallAgentFunctionMessage({
+        version: '1.0',
+        callAgentFunction: {
+          surfaceId: 's1',
+          functionCallId: 'c4',
+          callFunction: { '@call': 'verifyOkfSources', catalogId: A2UI_ICM_CATALOG_ID },
+        },
+      }).valid === true &&
+      icmAnyCompRefs.includes('#/components/VerdictScorecard') &&
+      icmCatalogDisk?.components?.Badge?.properties?.text?.$ref === 'common_types.json#/$defs/DynamicString',
+    'A2UI v1.0 Dec 2026 spec alignment: pointer normalization, DynamicString coercion, ${@index()}/${null}, deleteSurface idempotency + surfaceId reuse, callAgentFunction @-prefix rejection, and VerdictScorecard catalog completeness'
   );
 
   // Verify compound trailing citation-section headings (## Kilder og fotnoter, ## Referanser og fotnoter, ## Sources and Footnotes, bold headings, trailing ---, etc.)
@@ -3684,6 +3775,25 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
     for (let waitIdx = 0; waitIdx < 40 && rpcPort === 0; waitIdx++) {
       await new Promise((r) => setTimeout(r, 10));
     }
+    const badRpcRes = await fetch(`http://127.0.0.1:${rpcPort}/ping-pong`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: '1.0',
+        callAgentFunction: {
+          surfaceId: 'icm_rpc_test',
+          functionCallId: 'bad_rpc_index',
+          callFunction: { '@call': '@index' },
+        },
+      }),
+    });
+    const badRpcJson = (await badRpcRes.json()) as Record<string, any>;
+    assert(
+      badRpcRes.status === 400 &&
+        badRpcJson.agentFunctionResponse?.functionCallId === 'bad_rpc_index' &&
+        badRpcJson.agentFunctionResponse?.error?.code === 'INVALID_FUNCTION_CALL',
+      'startA2uiPingPongListener rejects reserved @-prefixed system functions on callAgentFunction with HTTP 400 INVALID_FUNCTION_CALL while staying open'
+    );
     const rpcRes = await fetch(`http://127.0.0.1:${rpcPort}/ping-pong`, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -6802,9 +6912,16 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
         ignoredSrcRes.length === 0 &&
         isOkfStatusCurrent({}) === true &&
         isOkfStatusCurrent({ status: 'stable' }) === true &&
-        isOkfStatusCurrent({ status: 'draft' }) === false &&
+        isOkfStatusCurrent({ status: 'draft' }) === true &&
         isOkfStatusCurrent({ status: 'deprecated' }) === false &&
+        isOkfStatusCurrent({ status: 'retired' }) === false &&
         isOkfStatusCurrent({ status: 'archived' }) === false &&
+        getOkfTrustTier({
+          generated: { by: 'agent/v1', at: '2026-06-01T12:00:00Z' },
+          verified: { by: 'human:alice', at: '2026-06-01T12:00:00Z' },
+        }) === 'human-reviewed' &&
+        isOkfStale({ stale_after: '2026-06-01T12:00:00Z' }, new Date('2026-06-01T12:00:00Z')) === true &&
+        isOkfStale({ stale_after: '2026-06-01T18:00:00+05:30' }, new Date('2026-06-01T12:00:00Z')) === false &&
         normalizeOkfActor('Ana Lindqvist') === 'human:Ana-Lindqvist' &&
         normalizeOkfActor('team:data platform') === 'team:data-platform' &&
         normalizeOkfActor('icm-stage1/gemini 4 carbon') === 'icm-stage1/gemini-4-carbon' &&
@@ -18214,6 +18331,305 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
                     !curatedAdjRej.markdown.includes('dead-secondary') &&
                       curatedAdjRej.markdown.includes('[^riksantikvaren-bryggen]'),
                     'P9.bb curateOkfSources strips un-replaced rejected [^id] and option.sourceIds from frontmatter x-okstudio-adjudications'
+                  );
+
+                  // Phase P9.bd: X-OKS-W03 (XML/archive placeholder stub), X-OKS-W04 (unseparated DTM/DOM 0.00 m),
+                  // ICM-W108 (workspace MCP stdio fallback), fuzzy adjudication slug matching, and universal Top-Down Source & Media Graph Traversal (0 hardcoded domains)
+                  const stubRefCheck = inspectReferenceExtractionIntegrity({
+                    relPath: 'references/statute-archive-extract.md',
+                    type: 'Reference',
+                    title: 'Consolidated Public Statute Act',
+                    body: '# Consolidated Statute\n\n## Core Provisions[^statute-arch]\n\nText extracted from `acts/act-1978-050.xml`.\n\n[^statute-arch]: Public Archive',
+                    sources: [
+                      {
+                        id: 'statute-arch',
+                        resource: 'https://registry.example.org/public/statutes.tar.bz2#acts/act-1978-050.xml',
+                      },
+                    ],
+                  });
+                  const elevDupCheck = inspectReferenceExtractionIntegrity({
+                    relPath: 'references/site-elevation.md',
+                    type: 'Reference',
+                    title: 'Cadastral LiDAR Elevation Profile',
+                    body: '# Site Elevation\n\n- **DTM:** 1.57 m[^site-dtm]\n- **DOM:** 1.57 m[^site-dom]\n- **Roof Height (DOM − DTM):** 0.00 m[^site-dtm][^site-dom]\n\n[^site-dtm]: DTM\n[^site-dom]: DOM',
+                    sources: [
+                      {
+                        id: 'site-dtm',
+                        resource: 'https://elevation.example.org/v1/point?lat=60.397&lon=5.3245&layer=DTM',
+                      },
+                      {
+                        id: 'site-dom',
+                        resource: 'https://elevation.example.org/v1/point?lat=60.397&lon=5.3245&layer=DOM',
+                      },
+                    ],
+                  });
+                  const fuzzyAdjInput = [
+                    '---',
+                    'type: Regulatory Guide',
+                    'title: "Fuzzy Adjudication Matching Test"',
+                    'status: draft',
+                    'x-okstudio-adjudications:',
+                    '  - id: item-1-totalt-antall-fredede-bygninger',
+                    '    number: 1',
+                    '    kind: select-value',
+                    '    title: "Totalt antall fredede bygninger (58 vs. 61 vs. 62)"',
+                    '    status: open',
+                    '  - id: item-4-endelig-utfall-av-19',
+                    '    number: 4',
+                    '    kind: open-gap',
+                    '    title: "Endelig utfall av § 19-områdefredningen"',
+                    '    status: open',
+                    '  - id: item-5-tak-og-monehoyder-i-lidar',
+                    '    number: 5',
+                    '    kind: open-gap',
+                    '    title: "Tak- og mønehøyder i LiDAR-datasettet"',
+                    '    status: open',
+                    '---',
+                    'Brødtekst.',
+                  ].join('\n');
+                  const fuzzyAdjOut = applyIntermissionAdjudications(fuzzyAdjInput, {
+                    actor: 'human:Cato-Paus-Skrede',
+                    noteMap: { bygningstall: 'Bruk offisielt 61/62-tall med presisering.' },
+                    deferIds: ['omradefredning-vedtak', 'lidar-takhoyde'],
+                  });
+                  const {
+                    normalizeOpenMediaLicense: normLicP9bd,
+                  } = await import('../pipeline/open-media.js');
+                  const {
+                    evaluateRobotsPolicyForPath,
+                    extractLinksAndMediaFromHtml,
+                    extractLinksAndMediaFromJsonAst,
+                    parseRobotsTxtPolicy,
+                    traverseVerifiedSourceGraph,
+                  } = await import('../pipeline/source-traversal.js');
+                  const faltIDetFri = normLicP9bd({
+                    rawLicense: 'Falt i det fri. Bildet kan fritt gjengis.',
+                  });
+                  const compactSingleLineRobots = parseRobotsTxtPolicy('User-agent: * Disallow: /');
+                  const multiRuleRobots = parseRobotsTxtPolicy(
+                    'User-agent: *\nDisallow: /private/\nAllow: /private/open-report.pdf'
+                  );
+                  const astTraversalSample = extractLinksAndMediaFromJsonAst({
+                    root: {
+                      type: 'FeatureCollection',
+                      links: [
+                        {
+                          rel: 'self',
+                          title: 'Self Document',
+                          href: 'https://archive.example.org/api/items?f=json',
+                        },
+                      ],
+                      features: [
+                        {
+                          type: 'Feature',
+                          properties: {
+                            name: 'Tenement Structure 3A',
+                            detailRecordUrl: 'https://archive.example.org/records/87134',
+                          },
+                        },
+                      ],
+                      assets: {
+                        data: [
+                          {
+                            href: '/archives/open-photos/item-87134.info',
+                            doctype: 'image',
+                            previews: [
+                              {
+                                width: 1600,
+                                height: 1050,
+                                href: '/cache/item-87134-1600.jpg',
+                                square: false,
+                              },
+                            ],
+                            metadata: {
+                              titleField: { field: 'title', value: 'Timber Wharf Gable Façade' },
+                              creditField: { field: 'credit', value: 'Archival Survey, National Heritage Archive' },
+                              licenseField: { field: 'license', value: 'Falt i det fri. Bildet kan fritt gjengis.' },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                    baseUrl: 'https://archive.example.org/api/items',
+                    parentTitle: 'Heritage Feature Collection',
+                    allowShareAlike: false,
+                    existingCanonicalUrls: new Set(),
+                  });
+                  const htmlTraversalSample = extractLinksAndMediaFromHtml({
+                    rawHtml: [
+                      '<!doctype html><html><head><title>Site Conservation Portal</title></head><body>',
+                      '<header><nav><a href="https://portal.example.org/menu/about">Ignore Menu</a></nav></header>',
+                      '<main>',
+                      '<p>Primary monitoring assessment for coastal timber foundations and groundwater retention.</p>',
+                      '<a href="/reports/2025/groundwater-vulnerability-assessment.pdf">Groundwater Vulnerability Report</a>',
+                      '<figure><img src="https://portal.example.org/media/wharf-elevation.jpg" width="1600" height="1000" alt="Coastal Timber Wharf Elevation">',
+                      '<figcaption>Photo: Elena Vance | License: CC BY 4.0</figcaption></figure>',
+                      '<figure><img src="https://portal.example.org/media/unlicensed-marketing.jpg" width="1600" height="1000" alt="Unlicensed Banner">',
+                      '<figcaption>Photo: Marketing Desk (All rights reserved)</figcaption></figure>',
+                      '</main></body></html>',
+                    ].join('\n'),
+                    baseUrl: 'https://portal.example.org/sites/coastal-wharf',
+                    parentTitle: 'Site Conservation Portal',
+                    allowShareAlike: false,
+                    existingCanonicalUrls: new Set(),
+                  });
+                  const origFetchP9bd = globalThis.fetch;
+                  const prevKeyP9bd = process.env.GEMINI_API_KEY;
+                  delete process.env.GEMINI_API_KEY;
+                  let liveTravReport: Awaited<ReturnType<typeof traverseVerifiedSourceGraph>> | null = null;
+                  try {
+                    globalThis.fetch = (async (reqUrl: string | URL) => {
+                      const u = String(reqUrl);
+                      if (u === 'https://blocked.example.org/robots.txt') {
+                        return new Response('User-agent: * Disallow: /', { status: 200 });
+                      }
+                      if (u.endsWith('/robots.txt')) {
+                        return new Response('', { status: 404 });
+                      }
+                      if (u === 'https://registry.example.org/api/site') {
+                        return new Response(
+                          JSON.stringify({
+                            title: 'Parent Registry Record',
+                            links: [
+                              { rel: 'next', href: 'https://registry.example.org/api/site?offset=15' },
+                            ],
+                            allowedChild: 'https://registry.example.org/api/site/technical-annex.json',
+                            extraChild1: 'https://registry.example.org/api/site/ignore-extra-1',
+                            extraChild2: 'https://registry.example.org/api/site/ignore-extra-2',
+                            blockedChild: 'https://blocked.example.org/internal/record.json',
+                          }),
+                          { status: 200, headers: { 'Content-Type': 'application/json' } }
+                        );
+                      }
+                      if (u === 'https://portal.example.org/overview') {
+                        return new Response(
+                          '<!doctype html><html><head><title>Portal Overview</title></head><body><main><p>Overview prose with substantive linked PDF assessment report.</p><a href="/docs/2026/impact-assessment.json">Impact Assessment Data</a></main></body></html>',
+                          { status: 200, headers: { 'Content-Type': 'text/html' } }
+                        );
+                      }
+                      if (u === 'https://portal.example.org/docs/2026/impact-assessment.json') {
+                        return new Response(
+                          JSON.stringify({
+                            assessmentYear: 2026,
+                            riskTier: 'low',
+                            bufferMeters: 120,
+                            assessmentAuthority: 'Coastal Heritage Conservation Agency',
+                          }),
+                          { status: 200, headers: { 'Content-Type': 'application/json' } }
+                        );
+                      }
+                      if (u === 'https://registry.example.org/api/site/technical-annex.json') {
+                        return new Response(
+                          JSON.stringify({
+                            monitoringDepthMeters: 4.2,
+                            piezometerCount: 18,
+                            inspectionStatus: 'compliant',
+                          }),
+                          { status: 200, headers: { 'Content-Type': 'application/json' } }
+                        );
+                      }
+                      return new Response('Not found', { status: 404 });
+                    }) as any;
+                    liveTravReport = await traverseVerifiedSourceGraph({
+                      workspaceRoot: p9aqTmp,
+                      topic: 'Groundwater Monitoring',
+                      maxLinksPerParent: 2,
+                      sources: [
+                        {
+                          id: 'parent-reg',
+                          resource: 'https://registry.example.org/api/site',
+                          title: 'Parent Registry Record',
+                          mime_type: 'application/json',
+                        },
+                        {
+                          id: 'portal-overview',
+                          resource: 'https://portal.example.org/overview',
+                          title: 'Portal Overview',
+                          mime_type: 'text/html',
+                        },
+                      ],
+                      mode: 'facts',
+                    });
+                  } finally {
+                    globalThis.fetch = origFetchP9bd;
+                    if (prevKeyP9bd !== undefined) process.env.GEMINI_API_KEY = prevKeyP9bd;
+                  }
+                  const deepMergeOut = mergeStage1PublicGapAddendum(
+                    [
+                      '---',
+                      'type: Regulatory Guide',
+                      'title: "Top-Level Summary"',
+                      'status: draft',
+                      'sources:',
+                      '  - id: parent-reg',
+                      '    resource: https://registry.example.org/api/site',
+                      '    title: "Parent Registry Record"',
+                      '---',
+                      '# Top-Level Summary\n\nInitial finding[^parent-reg].\n\n[^parent-reg]: Parent Registry Record',
+                    ].join('\n'),
+                    [
+                      '---',
+                      'type: Reference',
+                      'title: "Deepening Addendum"',
+                      'status: draft',
+                      'sources: []',
+                      '---',
+                      '- [DEEP:annex-src] **Piezometer Network:** Active monitoring covers 18 piezometers at 4.2 m depth[^annex-src].',
+                    ].join('\n'),
+                    [],
+                    'gemini-4-neon',
+                    '2026-12-17T11:00:00Z',
+                    [
+                      {
+                        id: 'annex-src',
+                        resource: 'https://registry.example.org/api/site/technical-annex.json',
+                        title: 'Technical Annex JSON',
+                        mime_type: 'application/json',
+                      },
+                      {
+                        id: 'uncited-child',
+                        resource: 'https://registry.example.org/api/site/unused.json',
+                        title: 'Uncited Child',
+                        mime_type: 'application/json',
+                      },
+                    ]
+                  );
+                  assert(
+                    stubRefCheck.stubBody === true &&
+                      elevDupCheck.unseparatedElevationLayers === true &&
+                      fuzzyAdjOut.items[0]?.status === 'resolved' &&
+                      fuzzyAdjOut.items[0]?.note?.includes('61/62') &&
+                      fuzzyAdjOut.items[1]?.status === 'check-later' &&
+                      fuzzyAdjOut.items[2]?.status === 'check-later' &&
+                      faltIDetFri.allowed === true &&
+                      faltIDetFri.canonicalLicense === 'Public Domain' &&
+                      faltIDetFri.isPublicDomain === true &&
+                      evaluateRobotsPolicyForPath(compactSingleLineRobots, '/api/record/1') === false &&
+                      evaluateRobotsPolicyForPath(multiRuleRobots, '/private/secret.html') === false &&
+                      evaluateRobotsPolicyForPath(multiRuleRobots, '/private/open-report.pdf') === true &&
+                      astTraversalSample.childLinks.length === 2 &&
+                      astTraversalSample.mediaCandidates.length === 1 &&
+                      astTraversalSample.mediaCandidates[0]?.license === 'Public Domain' &&
+                      astTraversalSample.mediaCandidates[0]?.downloadUrl ===
+                        'https://archive.example.org/cache/item-87134-1600.jpg' &&
+                      htmlTraversalSample.childLinks.length === 1 &&
+                      htmlTraversalSample.childLinks[0]?.url.endsWith(
+                        '/reports/2025/groundwater-vulnerability-assessment.pdf'
+                      ) &&
+                      htmlTraversalSample.mediaCandidates.length === 1 &&
+                      htmlTraversalSample.mediaCandidates[0]?.license === 'CC-BY-4.0' &&
+                      liveTravReport !== null &&
+                      liveTravReport.robotsBlockedUrls.includes(
+                        'https://blocked.example.org/internal/record.json'
+                      ) &&
+                      liveTravReport.traversedRecords.length === 2 &&
+                      liveTravReport.traversedRecords.some((r) => r.excerpt.includes('piezometerCount: 18')) &&
+                      liveTravReport.traversedRecords.some((r) => r.excerpt.includes('bufferMeters: 120')) &&
+                      deepMergeOut.deepFindingsCount === 1 &&
+                      deepMergeOut.addedSourcesCount === 1 &&
+                      deepMergeOut.markdown.includes('[^annex-src]') &&
+                      !deepMergeOut.markdown.includes('uncited-child'),
+                    'P9.bd enforces X-OKS-W03/X-OKS-W04 reference extraction guards, fuzzy-matches adjudication slugs, and executes domain-agnostic RFC 9309 robots.txt + 1-hop JSON/HTML/PDF source & media graph traversal with zero hardcoded domains'
                   );
                 }
               }

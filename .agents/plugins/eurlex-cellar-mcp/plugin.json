@@ -1,0 +1,8 @@
+{
+  "name": "eurlex-cellar-mcp",
+  "displayName": "EU Publications Office CELLAR Open Data",
+  "description": "Keyless EU Publications Office CELLAR open-data sync and MCP server for Official Journal XHTML legislation (Regulation (EU) 2024/1689 — EU AI Act).",
+  "author": "Open Knowledge Studio",
+  "homepage": "https://publications.europa.eu/",
+  "repository": "https://publications.europa.eu/resource/celex/32024R1689"
+}
