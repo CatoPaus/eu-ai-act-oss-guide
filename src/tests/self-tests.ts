@@ -5,11 +5,11 @@ import { execFileSync, spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
 import { DECISIONS_API_URL, DEFAULT_EN_UI_LOCALE, DEFAULT_ICM_LOCALE, DEFAULT_LOCKED_VOICE_VERBATIM_STYLE, DEFAULT_WAV_TRAILING_SILENCE_MS, FLASH_TTS_TERMINAL_PAUSE_TAG, GEMINI_4_CARBON_MODEL, GEMINI_4_HYDROGEN_MODEL, GEMINI_4_NEON_MODEL, GEMINI_DECISION_FALLBACK_MODEL, GEMINI_DECISION_MODEL, GEMINI_FLASH_TTS_MODEL, GEMINI_NANO_BANANA_MODEL, INTERACTIONS_API_URL, type IcmLocalePack, MAX_TTS_CHARS_PER_CALL, VOICES_API_URL, buildGoogleDecisionsRequestBody, buildInteractionInputSteps, buildJevDecisionsRequestBody, buildOpenAiDecisionsRequestBody, buildTtsSegmentAudioQaSpec, buildVoiceLockQaSpec, clampThinkingLevelForModel, computeEffectiveTtsSpokenLength, computeVoiceLockFingerprint, condenseVoiceDesignPromptForRetry, createPromptedVoice, deleteStoredVoice, detectAbruptWavSpeechCutoff, detectMediaMimeAndExtension, ensureFlashTtsTerminalPauseTag, ensureWavTrailingSilence, ensureWorkspaceLockedVoice, evaluateDecisions, evaluateTtsSegmentAudioQaAnswers, evaluateVoiceLockQaAnswers, generateFlashTtsAudioInteraction, getPrebuiltStudioVoiceProfile, inferBcp47LanguageCode, isCustomVoiceId, isPrebuiltStudioVoiceName, loadDotEnvIfExists, loadStagePromptContract, loadWorkspaceLocale, mergeIcmLocalePack, normalizeDecisionAnswers, normalizeGemini4ModelId, parseWavMetadata, prepareFlashTtsLeafTranscript, renderPromptTemplate, resampleWav16BitMono, resolveOksModelStack, resolveWorkspaceLocalePath, routeStageComputeWithDecision, saveWorkspaceLocale, selectGemini4TierModel, splitTtsTranscriptIntoSafeChunks, streamGemini4Interaction, supportsMidConversationSystemInput, sanitizeStyleForLockedVoice, unwrapUtteranceFinalParenthetical, verifyVoiceLockSampleLexicalIntegrity, wrapPcm16InWavHeader } from '../interactions/index.js';
-import { type OkfAdjudicationItem, appendBundleLog, applyIntermissionAdjudications, cleanGroundingLinks, curateOkfSources, decodeHtmlEntities, enrichBareDomainSourceTitle, extractHtmlModifiedFromSnippet, extractHtmlTitleFromSnippet, extractIntermissionAdjudications, extractPdfModifiedFromLatin1, findTrailingRelatedConceptsHeadingIndex, formatSourceUrlMiddleEllipsis, generateSourceSlugId, getCanonicalSourceDedupeKeys, getOkfTrustTier, healOrphanOkfFootnotes, inferSourceMimeTypeFromUrl, injectBidirectionalBundleLinks, inspectReferenceExtractionIntegrity, inspectSourceDomainProvenance, isDynamicClockEchoLastModified, isInternalConceptLinkBullet, isLowSignalGroundingUrl, isMultiRecordArchiveUrl, isOkfBlank, isOkfStale, isOkfStatusCurrent, isPdfBlockedByBrowserCsp, mergeConceptDocuments, mergeStage1PublicGapAddendum, normalizeCanonicalSourceUrl, normalizeHttpMimeType, normalizeOkfActor, normalizeOkfSources, normalizeOkfTags, parseOkfDocument, parseOkfTimestampMs, parsePdfDateToIso, regenerateBundleIndexes, resolveRedirect, sanitizeDominantScriptBpeOutliers, serializeOkfDocument, shouldUpgradeSourceTitle, stripTrailingEmptyCitationSection, stripTrailingPortalViewChrome, syncRunToBundle, transliterateNordicAscii, truncateSlugAtWordBoundary, validateOkfBundle } from '../okf/index.js';
+import { type OkfAdjudicationItem, appendBundleLog, applyIntermissionAdjudications, cleanGroundingLinks, curateOkfSources, decodeHtmlEntities, enrichBareDomainSourceTitle, extractHtmlModifiedFromSnippet, extractHtmlTitleFromSnippet, extractIntermissionAdjudications, extractPdfModifiedFromLatin1, findTrailingRelatedConceptsHeadingIndex, formatSourceUrlMiddleEllipsis, generateSourceSlugId, getCanonicalSourceDedupeKeys, getOkfTrustTier, healOrphanOkfFootnotes, inferSourceMimeTypeFromUrl, injectBidirectionalBundleLinks, inspectReferenceExtractionIntegrity, inspectSourceDomainProvenance, isDynamicClockEchoLastModified, isInternalConceptLinkBullet, isLowSignalGroundingUrl, isMultiRecordArchiveUrl, isOkfBlank, isOkfStale, isOkfStatusCurrent, isPdfBlockedByBrowserCsp, mergeConceptDocuments, mergeStage1PublicGapAddendum, normalizeCanonicalSourceUrl, normalizeHttpMimeType, normalizeOkfActor, normalizeOkfSources, normalizeOkfTags, parseOkfDocument, parseOkfTimestampMs, parsePdfDateToIso, regenerateBundleIndexes, resolveRedirect, sanitizeDominantScriptBpeOutliers, serializeOkfDocument, shouldUpgradeSourceTitle, stripTrailingEmptyCitationSection, stripTrailingPortalViewChrome, syncRunToBundle, transliterateNordicAscii, truncateSlugAtWordBoundary, unwrapFencedOkfFrontmatter, validateOkfBundle } from '../okf/index.js';
 import { OKF_VIZ_CSS, OKF_VIZ_JS, detectIcmDomainMode, detectIcmLanguage, generateBundleVisualization, walkBundleConcepts } from '../viz/index.js';
-import { A2UI_BASIC_CATALOG_ID, A2UI_ICM_CATALOG_ID, A2UI_PING_PONG_MAX_HEADER_SIZE, A2UI_STUDIO_CSS, A2UI_STUDIO_JS, type A2uiEnvelopeMessage, type A2uiUpdateComponentsMessage, type A2uiUpdateDataModelMessage, DEFAULT_MAX_ARTIFACT_AUDIO_BYTES, DEFAULT_TARGET_ARTIFACT_HTML_BYTES, cleanChecklistLabel, closeActiveA2uiPingPongListener, extractChecklistGroupsFromMarkdown, extractDiagramsFromMarkdown, generateA2uiSurface, hasAntigravityBrowserCapability, isAllowedA2uiMediaUrl, normalizeStage2ForA2ui, setJsonPointer, startA2uiPingPongListener, syncA2uiToArtifactDir, validateA2uiSurfaceMessages } from '../a2ui/index.js';
+import { A2UI_BASIC_CATALOG_ID, A2UI_ICM_CATALOG_ID, A2UI_PING_PONG_MAX_HEADER_SIZE, A2UI_STUDIO_CSS, A2UI_STUDIO_JS, type A2uiEnvelopeMessage, type A2uiUpdateComponentsMessage, type A2uiUpdateDataModelMessage, DEFAULT_MAX_ARTIFACT_AUDIO_BYTES, DEFAULT_TARGET_ARTIFACT_HTML_BYTES, cleanChecklistLabel, closeActiveA2uiPingPongListener, extractChecklistGroupsFromMarkdown, extractDiagramsFromMarkdown, generateA2uiSurface, hasAntigravityBrowserCapability, isAllowedA2uiMediaUrl, normalizeStage2ForA2ui, normalizeVerdictStatus, setJsonPointer, startA2uiPingPongListener, syncA2uiToArtifactDir, validateA2uiSurfaceMessages } from '../a2ui/index.js';
 import { checkOkfBundleDrift, checkUpstreamSpecs, computeNormalizedSourceSha256, formatIcmPipelineStatus, formatOkfBundleDrift, getIcmPipelineStatus, getOkfBundleInventory, validateIcmWorkspace } from '../ops/index.js';
-import { type VerifyOkfOptions, buildDefaultVoiceLockPrompt, buildStage2AdjudicationsPreamble, classifyBlockRegisterHeuristic, directSemanticDualVoiceAssignment, enforceSemanticDualVoiceSlotBalance, ensureWorkspaceLocaleConfig, extractAttestedDottedAbbreviations, loadWorkspaceLayers, loadWorkspaceLayersWithDecisionRanking, mergeConsecutiveSpeakerTurns, prepareTextForStudioTts, resolveDownstreamRunId, resolveStage1PublicGapsFlow, resolveStage4LanguageCode, resolveStage4VoiceDesignPrompt, runStage1Flow, runStage2Flow, runStage3Flow, runStage4Flow, sanitizeSpokenJson, sanitizeTtsStyleInstruction, segmentStage4DialogueTurns, selectStage1GapCandidates, stripTrailingJsonDelimiterLeak, verifyOkfConcept } from '../pipeline/index.js';
+import { type VerifyOkfOptions, buildDefaultVoiceLockPrompt, buildStage2AdjudicationsPreamble, classifyBlockRegisterHeuristic, directSemanticDualVoiceAssignment, enforceSemanticDualVoiceSlotBalance, ensureWorkspaceLocaleConfig, extractAttestedDottedAbbreviations, healTrailingUnclosedParenthesis, loadWorkspaceLayers, loadWorkspaceLayersWithDecisionRanking, mergeConsecutiveSpeakerTurns, prepareTextForStudioTts, resolveDownstreamRunId, resolveStage1PublicGapsFlow, resolveStage4LanguageCode, resolveStage4VoiceDesignPrompt, runStage1Flow, runStage2Flow, runStage3Flow, runStage4Flow, sanitizeSpokenJson, sanitizeTtsStyleInstruction, segmentStage4DialogueTurns, selectStage1GapCandidates, stripTrailingJsonDelimiterLeak, verifyOkfConcept } from '../pipeline/index.js';
 
 const NB_NO_TEST_LOCALE: Partial<IcmLocalePack> = {
   bcp47: 'nb-NO',
@@ -17914,6 +17914,308 @@ export async function runIcmSelfTests(): Promise<{ passed: number }> {
                     parseWavMetadata(p9awSplitRes.audioBuffer).isWav,
                   `P9.aw strips trailing Stage 2 JSON delimiter leaks on titles, balances year-dense TTS chunks (<500 chars on Bryggen module_01), and recovers clipped >=260-char segments via midpoint Split-and-Stitch (chunks=${JSON.stringify(bryggenChunks.map((c) => c.length))}, ttsCalls=${p9awTtsTexts.length})`
                 );
+
+                // Phase P9.ax: Tier 2 `VerdictScorecard` normalization, catalog validation, and multi-run switcher isolation
+                {
+                  assert(
+                    normalizeVerdictStatus('PASS') === 'pass' &&
+                      normalizeVerdictStatus('Compliant') === 'pass' &&
+                      normalizeVerdictStatus('Non-Compliant') === 'fail' &&
+                      normalizeVerdictStatus('Action Required') === 'fail' &&
+                      normalizeVerdictStatus('Mostly Compliant') === 'conditional' &&
+                      normalizeVerdictStatus('Substantially Compliant') === 'conditional' &&
+                      normalizeVerdictStatus('N/A') === 'info',
+                    'P9.ax normalizeVerdictStatus maps pass / conditional / fail / info labels accurately without confusing non-compliant or mostly-compliant with pass'
+                  );
+
+                  const sanitizedVerdictDraft = sanitizeSpokenJson(
+                    {
+                      title: 'NAV Chatbot Audit',
+                      scriptBody: 'Overview prose[^src-1].',
+                      verdict: {
+                        status: 'Mostly Compliant',
+                        headline: 'Mostly Compliant — 1 Live Defect[^src-1]',
+                        badgeLabel: 'MOSTLY COMPLIANT[^src-1]',
+                        summary: 'NavBot meets upfront Article 50 disclosures[^src-1], with one broken menu link[^src-2].',
+                        scopeNote: 'GDPR binds today[^src-1]; KI-loven pending EEA incorporation.',
+                        criteria: [
+                          {
+                            requirement: 'Upfront AI Disclosure[^src-1]',
+                            legalBasis: 'EU AI Act Art. 50(1)',
+                            status: 'PASS',
+                            finding: 'NavBot warns users prior to chat[^src-1].',
+                          },
+                          {
+                            requirement: 'In-Widget Privacy Link',
+                            legalBasis: 'GDPR Art. 12–13',
+                            status: 'Action Required',
+                            finding: 'Menu link returns HTTP 404[^src-2].',
+                            action: 'Point menu link to `/personvern-sikkerhet-navno`[^src-1] and remove https://evil.example/leak.',
+                          },
+                          {
+                            requirement: 'Bot-to-Human Handover Cue',
+                            legalBasis: 'EU AI Act Art. 50(1)',
+                            status: 'Verify',
+                            finding: 'Verify weekday escalation banner[^src-1][^unknown-src].',
+                            action: 'Add persistent advisor state cue[^src-1].',
+                          },
+                        ],
+                      },
+                    },
+                    new Set(['src-1', 'src-2'])
+                  );
+
+                  const normWithVerdict = normalizeStage2ForA2ui(sanitizedVerdictDraft, 'Fallback');
+                  const normWithoutVerdict = normalizeStage2ForA2ui(
+                    { title: 'General Course', scriptBody: 'No verdict here.' },
+                    'Fallback'
+                  );
+
+                  assert(
+                    normWithoutVerdict.verdict === undefined &&
+                      Boolean(normWithVerdict.verdict) &&
+                      normWithVerdict.verdict!.status === 'conditional' &&
+                      normWithVerdict.verdict!.headline === 'Mostly Compliant — 1 Live Defect' &&
+                      normWithVerdict.verdict!.badgeLabel === 'MOSTLY COMPLIANT' &&
+                      normWithVerdict.verdict!.criteria[0].requirement === 'Upfront AI Disclosure' &&
+                      normWithVerdict.verdict!.summary.includes('[^src-1]') &&
+                      normWithVerdict.verdict!.criteria[1].action?.includes('[^src-1]') &&
+                      !normWithVerdict.verdict!.criteria[1].action?.includes('evil.example') &&
+                      !normWithVerdict.verdict!.criteria[2].finding.includes('unknown-src') &&
+                      normWithVerdict.verdict!.counts.pass === 1 &&
+                      normWithVerdict.verdict!.counts.fail === 1 &&
+                      normWithVerdict.verdict!.counts.conditional === 1 &&
+                      normWithVerdict.verdict!.counts.total === 3,
+                    'P9.ax normalizeStage2ForA2ui + sanitizeSpokenJson strip footnotes from verdict headlines/badges/requirements while preserving verified [^id] citations on summary/findings/actions'
+                  );
+
+                  const p9axWs = path.join(p9aqTmp, 'p9ax-multi-run-ws');
+                  const run1Dir = path.join(p9axWs, 'runs', 'course-guide-1000000000001');
+                  const run2Dir = path.join(p9axWs, 'runs', 'nav-audit-1000000000002');
+                  fs.mkdirSync(path.join(run1Dir, 'stages', '01_research', 'output'), { recursive: true });
+                  fs.mkdirSync(path.join(run1Dir, 'stages', '02_script', 'output'), { recursive: true });
+                  fs.mkdirSync(path.join(run2Dir, 'stages', '01_research', 'output'), { recursive: true });
+                  fs.mkdirSync(path.join(run2Dir, 'stages', '02_script', 'output'), { recursive: true });
+
+                  const sampleOkf = (t: string) =>
+                    [
+                      '---',
+                      'type: Regulatory Guide',
+                      `title: "${t}"`,
+                      'description: Test concept.',
+                      'tags: [eu-ai-act, audit]',
+                      'status: stable',
+                      'generated: { by: test, at: 2026-12-16T10:00:00Z }',
+                      'verified:',
+                      '  - { by: human:tester, at: 2026-12-16T10:05:00Z }',
+                      'stale_after: 2027-06-01T00:00:00Z',
+                      'sources:',
+                      '  - id: src-1',
+                      '    resource: https://publications.europa.eu/resource/celex/32024R1689',
+                      '    title: Regulation (EU) 2024/1689',
+                      '  - id: src-2',
+                      '    resource: https://www.nav.no/personvern-sikkerhet-navno',
+                      '    title: NAV Privacy Portal',
+                      '---',
+                      '# Summary',
+                      '',
+                      'Grounded claim[^src-1][^src-2].',
+                      '',
+                      '[^src-1]: Regulation (EU) 2024/1689',
+                      '[^src-2]: NAV Privacy Portal',
+                    ].join('\n');
+
+                  fs.writeFileSync(
+                    path.join(run1Dir, 'stages', '01_research', 'output', 'research_summary.md'),
+                    sampleOkf('EU AI Act OSS Guide'),
+                    'utf-8'
+                  );
+                  fs.writeFileSync(
+                    path.join(run1Dir, 'stages', '02_script', 'output', 'script_draft.json'),
+                    JSON.stringify({
+                      title: 'EU AI Act OSS Guide',
+                      scriptBody: 'Course overview[^src-1].',
+                      learningObjectives: ['Understand Art. 2(12) FOSS rules'],
+                    }),
+                    'utf-8'
+                  );
+
+                  // First verify single-run course has zero VerdictScorecard component
+                  const singleCourseRes = generateA2uiSurface('course-guide-1000000000001', {
+                    workspaceRoot: p9axWs,
+                    enablePingPong: false,
+                  });
+                  const singleCourseComps = (
+                    singleCourseRes.messages.find((m) => 'updateComponents' in m) as A2uiUpdateComponentsMessage
+                  ).updateComponents.components;
+                  assert(
+                    !singleCourseComps.some((c) => c.component === 'VerdictScorecard'),
+                    'P9.ax single-run course without verdict omits VerdictScorecard completely'
+                  );
+
+                  // Now add Run 2 (Audit with verdict) and compile multi-run surface
+                  fs.writeFileSync(
+                    path.join(run2Dir, 'stages', '01_research', 'output', 'research_summary.md'),
+                    sampleOkf('NAV Chatbot Audit'),
+                    'utf-8'
+                  );
+                  fs.writeFileSync(
+                    path.join(run2Dir, 'stages', '02_script', 'output', 'script_draft.json'),
+                    JSON.stringify(sanitizedVerdictDraft),
+                    'utf-8'
+                  );
+
+                  const multiAuditRes = generateA2uiSurface('nav-audit-1000000000002', {
+                    workspaceRoot: p9axWs,
+                    enablePingPong: false,
+                  });
+                  const multiVal = validateA2uiSurfaceMessages(multiAuditRes.messages);
+                  const multiComps = (
+                    multiAuditRes.messages.find((m) => 'updateComponents' in m) as A2uiUpdateComponentsMessage
+                  ).updateComponents.components;
+                  const auditOverviewComp = multiComps.find((c) => c.id === 'tab_overview');
+                  const siblingCourseJson = JSON.parse(
+                    fs.readFileSync(path.join(run1Dir, 'a2ui_surface.json'), 'utf-8')
+                  );
+                  const sibVal = validateA2uiSurfaceMessages(siblingCourseJson.messages);
+                  const sibOverviewComp = siblingCourseJson.messages
+                    .find((m: any) => 'updateComponents' in m)
+                    .updateComponents.components.find((c: any) => c.id === 'tab_overview');
+
+                  assert(
+                    multiVal.valid &&
+                      sibVal.valid &&
+                      multiComps.some(
+                        (c) => c.id === 'overview_verdict_card' && c.component === 'VerdictScorecard'
+                      ) &&
+                      Array.isArray(auditOverviewComp?.children) &&
+                      auditOverviewComp!.children[0] === 'overview_verdict_card' &&
+                      Array.isArray(sibOverviewComp?.children) &&
+                      !sibOverviewComp.children.includes('overview_verdict_card') &&
+                      A2UI_STUDIO_CSS.includes('.a2ui-verdict-card') &&
+                      A2UI_STUDIO_JS.includes('renderVerdictScorecardHtml') &&
+                      A2UI_STUDIO_JS.includes('<p class="a2ui-verdict-scope-note">') &&
+                      A2UI_STUDIO_JS.includes('<p class="a2ui-verdict-finding">') &&
+                      A2UI_STUDIO_JS.includes('<p class="a2ui-verdict-action">') &&
+                      A2UI_STUDIO_JS.includes('attachDeepResearchCitations(\n        verdictRoot,'),
+                    `P9.ax multi-run A2UI compilation mounts VerdictScorecard first on audit tab_overview while keeping sibling course tab_overview verdict-free and wiring per-paragraph Deep Research citation flip-downs across summary, scopeNote, finding, and action (multiVal=${JSON.stringify(multiVal.errors)}, sibVal=${JSON.stringify(sibVal.errors)})`
+                  );
+
+                  // Phase P9.ba: Fenced ```yaml frontmatter unwrapping, trailing unclosed `(` healing, and recursive sub-chunk retry budget
+                  const fencedStage1Output = [
+                    '```yaml',
+                    '---',
+                    'type: Regulatory Guide',
+                    'title: "Bryggen i Bergen — UNESCO Verdensarv"',
+                    'description: "Kunnskapsoversikt for Bryggen."',
+                    'tags: [bryggen, unesco]',
+                    'sources:',
+                    '  - id: riksantikvaren-bryggen',
+                    '    resource: https://riksantikvaren.no/bryggen',
+                    '    title: "Riksantikvaren — Bryggen"',
+                    '---',
+                    '```',
+                    '',
+                    '# Bryggen i Bergen',
+                    '',
+                    'Trehusene fra 1702 er vedtaksfredet[^riksantikvaren-bryggen].',
+                    '',
+                    '```mermaid',
+                    'flowchart LR',
+                    '  A["Bryggen (1702)"] --> B["Kulturlag"]',
+                    '```',
+                    '',
+                    '[^riksantikvaren-bryggen]: Riksantikvaren — Bryggen',
+                  ].join('\n');
+
+                  const unwrappedParsed = parseOkfDocument(fencedStage1Output);
+                  const cleanedFencedStage1 = await cleanGroundingLinks(fencedStage1Output, [], {
+                    generatedBy: 'icm-stage1/gemini-4-neon',
+                    generatedAt: '2026-12-17T06:07:19Z',
+                  });
+                  const postCleanParsed = parseOkfDocument(cleanedFencedStage1);
+
+                  const healedStage2Obj = sanitizeSpokenJson(
+                    {
+                      trainingModules: [
+                        {
+                          title: 'Kulturlag, grunnvannssikring og klimatilpasning (SuDS',
+                          diagram: 'flowchart LR\n A["Node (1)"] --> B',
+                        },
+                      ],
+                      quiz: [
+                        {
+                          options: [
+                            'Vestland fylkeskommune behandler dispensasjon (§ 15a), mens Riksantikvaren avgjør i middelalderbyen (§ 8',
+                            'a) Første svaralternativ uten åpningsparentes',
+                          ],
+                        },
+                      ],
+                    },
+                    new Set(['riksantikvaren-bryggen'])
+                  );
+
+                  assert(
+                    unwrapFencedOkfFrontmatter(fencedStage1Output).startsWith('---\ntype: Regulatory Guide') &&
+                      unwrappedParsed.hasFrontmatter === true &&
+                      Array.isArray(unwrappedParsed.frontmatter.sources) &&
+                      unwrappedParsed.frontmatter.sources.length === 1 &&
+                      unwrappedParsed.body.includes('```mermaid') &&
+                      Array.isArray(postCleanParsed.frontmatter.sources) &&
+                      postCleanParsed.frontmatter.sources.length === 1 &&
+                      postCleanParsed.body.includes('[^riksantikvaren-bryggen]') &&
+                      !postCleanParsed.body.includes('```yaml') &&
+                      postCleanParsed.body.includes('```mermaid') &&
+                      healTrailingUnclosedParenthesis('Kulturlag og klimatilpasning (SuDS') ===
+                        'Kulturlag og klimatilpasning (SuDS)' &&
+                      healTrailingUnclosedParenthesis('tekst (§ 8[^riksantikvaren-bryggen]') ===
+                        'tekst (§ 8)[^riksantikvaren-bryggen]' &&
+                      healedStage2Obj.trainingModules[0].title ===
+                        'Kulturlag, grunnvannssikring og klimatilpasning (SuDS)' &&
+                      healedStage2Obj.quiz[0].options[0].endsWith('(§ 8)') &&
+                      healedStage2Obj.quiz[0].options[1] === 'a) Første svaralternativ uten åpningsparentes',
+                    'P9.ba unwraps ```yaml fenced Stage 1 frontmatter without losing sources[] or inline [^id] footnotes or swallowing ```mermaid blocks, and heals trailing dropped `)` in Stage 2 JSON strings'
+                  );
+
+                  // Phase P9.bb: curateOkfSources strips un-replaced rejected [^id] from frontmatter x-okstudio-adjudications
+                  const adjRejDoc = [
+                    '---',
+                    'type: Regulatory Guide',
+                    'title: "Bryggen Adjudication Rejection"',
+                    'status: draft',
+                    'sources:',
+                    '  - id: riksantikvaren-bryggen',
+                    '    resource: https://riksantikvaren.no/bryggen',
+                    '    title: "Riksantikvaren"',
+                    '  - id: dead-secondary',
+                    '    resource: https://secondary.example/dead',
+                    '    title: "Dead Secondary"',
+                    'x-okstudio-adjudications:',
+                    '  - id: item-1',
+                    '    number: 1',
+                    '    kind: select-value',
+                    '    title: "Kildeavvik"',
+                    '    summary: "Primærkilde bekrefter tiltaket[^riksantikvaren-bryggen], mens eldre sekundærnotat avviker[^dead-secondary]."',
+                    '    options:',
+                    '      - label: "Primær[^riksantikvaren-bryggen]"',
+                    '        value: "Primaer"',
+                    '        sourceIds: [riksantikvaren-bryggen, dead-secondary]',
+                    '    status: open',
+                    '---',
+                    'Tekst med begge kilder[^riksantikvaren-bryggen][^dead-secondary].',
+                    '',
+                    '[^riksantikvaren-bryggen]: Riksantikvaren',
+                    '[^dead-secondary]: Dead Secondary',
+                  ].join('\n');
+                  const curatedAdjRej = curateOkfSources(adjRejDoc, {
+                    rejectSourceIds: ['dead-secondary'],
+                  });
+                  assert(
+                    !curatedAdjRej.markdown.includes('dead-secondary') &&
+                      curatedAdjRej.markdown.includes('[^riksantikvaren-bryggen]'),
+                    'P9.bb curateOkfSources strips un-replaced rejected [^id] and option.sourceIds from frontmatter x-okstudio-adjudications'
+                  );
+                }
               }
             } finally {
               fs.rmSync(p9aqTmp, { recursive: true, force: true });

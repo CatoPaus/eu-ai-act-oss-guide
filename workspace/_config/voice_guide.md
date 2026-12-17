@@ -1,6 +1,6 @@
 # Layer 3: Brand Voice & Pacing Guide (`voice_guide.md`)
 
-- **Tone:** Authoritative, pragmatic, and reassuring — written for open-source maintainers, AI engineers, and engineering leads navigating Regulation (EU) 2024/1689 and Regulation (EU) 2026/1744 (Digital Omnibus on AI).
-- **Legal-to-Engineering Precision:** Clearly distinguish binding statutory duties from non-binding Commission guidelines and voluntary Codes of Practice. Ground every legal rule in concrete OSS engineering scenarios (repositories, weights, fine-tuning, SaaS wrappers, and compliance templates).
-- **Clarity & Rhythm:** Use crisp, active-voice sentences (~80–120 characters) with natural paragraph breaks (`\n\n`) so on-screen text and studio voiceover align 1:1 without jargon overload.
-- **Actionability:** End each module with a concrete governance or release-engineering action item that teams can apply immediately.
+- **Tone:** Clear, authoritative, practitioner-focused, and direct—written for open-source AI maintainers, foundation model engineers, and enterprise compliance leads.
+- **Regulatory Precision:** Clearly distinguish binding statutory obligations (Regulation (EU) 2024/1689 and Regulation (EU) 2026/1744 AI Omnibus) from voluntary Codes of Practice and non-binding European Commission interpretive guidelines.
+- **Actionability:** Translate legal articles into concrete engineering release gates, licensing checks, and value-chain responsibilities.
+- **Spoken Rhythm:** Prefer active voice, natural transitions, and crisp 15–25 word sentences (80–120 characters) that read smoothly aloud in 1:1 Studio narration.

@@ -1,194 +1,216 @@
+#!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const CACHE_DIR = path.join(REPO_ROOT, '.cache', 'open-data');
+const CACHE_FILE = path.join(CACHE_DIR, '32024R1689.en.xhtml');
 const REFS_DIR = path.join(REPO_ROOT, 'workspace', 'bundle', 'references');
-
-const CELEX_ID = '32024R1689';
-const CELLAR_URL = `https://publications.europa.eu/resource/celex/${CELEX_ID}`;
-const CACHE_FILE = path.join(CACHE_DIR, `${CELEX_ID}.xhtml`);
-const ACTOR = 'eu-cellar-open-data-sync/1.0';
-
+const CELEX_URL = 'https://publications.europa.eu/resource/celex/32024R1689';
+const PRODUCER = 'eu-cellar-open-data-sync/1.0';
 const SERVER_INFO = { name: 'eu-cellar-open-data', version: '1.0.0' };
+
 const TOOLS = [
   {
     name: 'sync_eu_ai_act_oss_references',
-    description: 'Fetches Regulation (EU) 2024/1689 (CELEX 32024R1689) from EU Publications Office CELLAR and distills OSS-relevant Articles and Recitals into workspace/bundle/references/.',
+    description: 'Fetch Regulation (EU) 2024/1689 (CELEX 32024R1689) from EU Publications Office CELLAR and distill OSS-relevant Articles and Recitals into OKF v0.3 Reference files in workspace/bundle/references/.',
     inputSchema: { type: 'object', properties: {} },
   },
 ];
 
-function decodeEntities(str) {
-  return str
+function decodeEntities(text) {
+  return text
     .replace(/&nbsp;/g, ' ')
-    .replace(/\u00a0/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
 }
 
-function htmlToCleanText(html) {
-  // Preserve table rows (used in EU OJ XHTML for lettered/numbered lists like (a) ... )
-  let s = html.replace(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi, (_, row) => {
-    const cells = [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((m) =>
-      decodeEntities(m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
-    );
-    if (cells.length === 2 && /^\(?[a-z0-9]+\)?\.?$/i.test(cells[0])) {
-      return `\n- **${cells[0]}** ${cells[1]}\n`;
-    }
-    return `\n| ${cells.join(' | ')} |\n`;
+function htmlToMarkdown(html) {
+  let s = html;
+  // Convert tables to pipe rows before stripping tags
+  s = s.replace(/<tr[^>]*>([\s\S]*?)<\/tr>/gi, (_, rowHtml) => {
+    const cells = [...rowHtml.matchAll(/<(?:td|th)[^>]*>([\s\S]*?)<\/(?:td|th)>/gi)]
+      .map((m) => decodeEntities(m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()));
+    return cells.length ? `\n| ${cells.join(' | ')} |\n` : '\n';
   });
-  s = s.replace(/<\/p>/gi, '\n\n');
+  s = s.replace(/<p[^>]*class="[^"]*oj-ti-art[^"]*"[^>]*>([\s\S]*?)<\/p>/gi, '\n### $1\n');
+  s = s.replace(/<p[^>]*class="[^"]*oj-sti-art[^"]*"[^>]*>([\s\S]*?)<\/p>/gi, '**$1**\n');
   s = s.replace(/<br\s*\/?>/gi, '\n');
-  s = s.replace(/<[^>]+>/g, ' ');
+  s = s.replace(/<\/(?:p|div|li|h[1-6])>/gi, '\n\n');
+  s = s.replace(/<[^>]+>/g, '');
   s = decodeEntities(s);
-  s = s.replace(/[ \t]+/g, ' ');
-  s = s.replace(/ *\n */g, '\n');
-  s = s.replace(/\n{3,}/g, '\n\n');
-  return s.trim();
+  s = s
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return s;
 }
 
 function extractDivById(xhtml, id) {
-  const marker = `<div class="eli-subdivision" id="${id}">`;
-  const start = xhtml.indexOf(marker);
-  if (start === -1) {
-    throw new Error(`CELLAR extraction failed: id="${id}" not found in ${CELEX_ID}`);
+  const openRe = new RegExp(`<div\\b[^>]*\\bid="${id}"[^>]*>`, 'i');
+  const m = openRe.exec(xhtml);
+  if (!m) {
+    throw new Error(`CELLAR XHTML missing expected element id="${id}"`);
   }
-  let depth = 0;
-  let pos = start;
+  const start = m.index;
   const tagRe = /<\/?div\b[^>]*>/gi;
   tagRe.lastIndex = start;
-  let match;
-  while ((match = tagRe.exec(xhtml)) !== null) {
-    if (match[0].startsWith('</')) {
+  let depth = 0;
+  let end = -1;
+  let tm;
+  while ((tm = tagRe.exec(xhtml)) !== null) {
+    if (tm[0].startsWith('</')) {
       depth -= 1;
       if (depth === 0) {
-        pos = match.index + match[0].length;
+        end = tagRe.lastIndex;
         break;
       }
     } else {
       depth += 1;
     }
   }
-  if (depth !== 0) {
-    throw new Error(`CELLAR extraction failed: unbalanced <div> for id="${id}"`);
+  if (end === -1) {
+    throw new Error(`Unclosed <div id="${id}"> in CELLAR XHTML`);
   }
-  return xhtml.slice(start, pos);
+  return xhtml.slice(start, end);
 }
 
-async function fetchCellarXhtml() {
+function truncateAtParagraphBoundary(text, maxChars) {
+  if (text.length <= maxChars) return text;
+  const paragraphs = text.split('\n\n');
+  const kept = [];
+  let len = 0;
+  for (const p of paragraphs) {
+    const nextLen = len + (kept.length ? 2 : 0) + p.length;
+    if (nextLen > maxChars && kept.length > 0) break;
+    kept.push(p);
+    len = nextLen;
+  }
+  // Drop trailing unpunctuated heading if its body did not fit
+  while (kept.length > 1 && (/^#{1,6}\s/.test(kept[kept.length - 1]) || /^\*\*[^*]+\*\*$/.test(kept[kept.length - 1]))) {
+    kept.pop();
+  }
+  return kept.join('\n\n');
+}
+
+async function ensureCachedXhtml() {
   fs.mkdirSync(CACHE_DIR, { recursive: true });
-  const res = await fetch(CELLAR_URL, {
-    method: 'GET',
-    redirect: 'follow',
+  let lastModified = '2024-10-17T11:39:20Z';
+  const res = await fetch(CELEX_URL, {
     headers: {
       Accept: 'application/xhtml+xml, application/xml;q=0.9, text/html;q=0.8',
       'Accept-Language': 'eng',
     },
+    redirect: 'follow',
   });
   if (!res.ok) {
-    throw new Error(`CELLAR fetch failed: HTTP ${res.status} for ${CELLAR_URL}`);
+    throw new Error(`CELLAR fetch failed: HTTP ${res.status} ${res.statusText}`);
   }
-  const text = await res.text();
-  if (!text.includes('id="art_2"')) {
-    throw new Error(`CELLAR response did not contain expected Regulation (EU) 2024/1689 XHTML`);
+  const lm = res.headers.get('last-modified');
+  if (lm) {
+    const d = new Date(lm);
+    if (!Number.isNaN(d.getTime())) lastModified = d.toISOString();
   }
-  fs.writeFileSync(CACHE_FILE, text, 'utf8');
-  const lastModified = res.headers.get('last-modified')
-    ? new Date(res.headers.get('last-modified')).toISOString()
-    : '2024-07-12T00:00:00Z';
-  return { xhtml: text, lastModified };
+  const xhtml = await res.text();
+  fs.writeFileSync(CACHE_FILE, xhtml, 'utf8');
+  return { xhtml, lastModified, finalUrl: res.url };
 }
 
-function buildReferenceDoc({ slug, title, description, tags, sections, nowIso, lastModified }) {
-  const staleAfter = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
-  const body = sections.map((sec) => `## ${sec.heading}\n\n${sec.text}`).join('\n\n---\n\n');
-  return `---
-type: Reference
-title: "${title.replace(/"/g, '\\"')}"
-description: "${description.replace(/"/g, '\\"')}"
-tags: [${tags.join(', ')}]
-status: stable
-x-okstudio-license: "EU Publications Office Open Data (Decision 2011/833/EU)"
-generated:
-  by: "${ACTOR}"
-  at: "${nowIso}"
-verified:
-  - by: "${ACTOR}"
-    at: "${nowIso}"
-stale_after: "${staleAfter}"
-sources:
-  - id: eu-ai-act-cellar-32024r1689
-    resource: "${CELLAR_URL}"
-    title: "Regulation (EU) 2024/1689 of the European Parliament and of the Council of 13 June 2024 (Artificial Intelligence Act) — EU Publications Office CELLAR"
-    mime_type: "application/xml"
-    retrieved_at: "${nowIso}"
-    last_modified: "${lastModified}"
----
-
-# ${title}
-
-Authoritative statutory text distilled from **Regulation (EU) 2024/1689** (CELEX \`${CELEX_ID}\`, Official Journal of the European Union) via the keyless EU Publications Office CELLAR Open Data repository[^eu-ai-act-cellar-32024r1689].
-
-${body}
-
-[^eu-ai-act-cellar-32024r1689]: Regulation (EU) 2024/1689 of the European Parliament and of the Council of 13 June 2024 (Artificial Intelligence Act) — EU Publications Office CELLAR
-`;
-}
+const REFERENCE_SPECS = [
+  {
+    slug: 'eu-ai-act-oss-scope-exemptions',
+    title: 'Regulation (EU) 2024/1689 — Article 2 (Scope & Open-Source Exemption) and Recitals 102–104',
+    description: 'Authoritative EU Official Journal text of Article 2 and Recitals 102–104 of Regulation (EU) 2024/1689 covering scope and open-source AI system exemptions.',
+    tags: ['eu-ai-act', 'open-source', 'article-2', 'recitals-102-104', 'scope'],
+    sourceId: 'eu-cellar-32024r1689-scope-oss',
+    ids: ['art_2', 'rct_102', 'rct_103', 'rct_104'],
+    maxChars: 8200,
+  },
+  {
+    slug: 'eu-ai-act-gpai-open-source',
+    title: 'Regulation (EU) 2024/1689 — Articles 51–55 (General-Purpose AI Models & Open-Source Exemptions)',
+    description: 'Authoritative EU Official Journal text of Articles 51, 53, 54, and 55 of Regulation (EU) 2024/1689 governing GPAI model obligations, open-source exemptions, and systemic risk.',
+    tags: ['eu-ai-act', 'gpai', 'open-source', 'article-53', 'article-54', 'systemic-risk'],
+    sourceId: 'eu-cellar-32024r1689-gpai-oss',
+    ids: ['art_51', 'art_53', 'art_54', 'art_55'],
+    maxChars: 8200,
+  },
+  {
+    slug: 'eu-ai-act-value-chain-modifiers',
+    title: 'Regulation (EU) 2024/1689 — Article 25 (AI Value Chain Responsibilities & Open-Source Components)',
+    description: 'Authoritative EU Official Journal text of Article 25 of Regulation (EU) 2024/1689 covering downstream modifiers, distributors, deployers, and open-source component exemptions.',
+    tags: ['eu-ai-act', 'value-chain', 'article-25', 'open-source', 'downstream-modifiers'],
+    sourceId: 'eu-cellar-32024r1689-value-chain',
+    ids: ['art_25'],
+    maxChars: 7500,
+  },
+  {
+    slug: 'eu-ai-act-penalties-timeline',
+    title: 'Regulation (EU) 2024/1689 — Articles 99, 101, and 113 (Penalties, GPAI Fines & Application Timeline)',
+    description: 'Authoritative EU Official Journal text of Articles 99, 101, and 113 of Regulation (EU) 2024/1689 covering administrative fines and staggered application dates.',
+    tags: ['eu-ai-act', 'penalties', 'article-99', 'article-101', 'article-113', 'timeline'],
+    sourceId: 'eu-cellar-32024r1689-penalties-timeline',
+    ids: ['art_99', 'art_101', 'art_113'],
+    maxChars: 8200,
+  },
+];
 
 async function syncAll() {
-  const { xhtml, lastModified } = await fetchCellarXhtml();
+  const { xhtml, lastModified } = await ensureCachedXhtml();
   const nowIso = new Date().toISOString();
+  const staleAfter = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString();
   fs.mkdirSync(REFS_DIR, { recursive: true });
 
-  const docs = [
-    {
-      slug: 'eu-ai-act-oss-scope-value-chain',
-      title: 'Regulation (EU) 2024/1689 — Articles 2 and 25 (Scope and AI Value Chain)',
-      description: 'Official statutory text of Articles 2 and 25 of Regulation (EU) 2024/1689 covering scope, free and open-source AI system exemptions, and value-chain responsibilities.',
-      tags: ['eu-ai-act', 'open-source', 'scope', 'value-chain', 'regulation-2024-1689'],
-      sections: [
-        { heading: 'Article 2 — Scope', text: htmlToCleanText(extractDivById(xhtml, 'art_2')) },
-        { heading: 'Article 25 — Responsibilities along the AI value chain', text: htmlToCleanText(extractDivById(xhtml, 'art_25')) },
-      ],
-    },
-    {
-      slug: 'eu-ai-act-gpai-open-source-and-timeline',
-      title: 'Regulation (EU) 2024/1689 — Articles 51, 53, 54 and 113 (GPAI Open-Source Rules and Application Timeline)',
-      description: 'Official statutory text of Articles 51, 53, 54, and 113 of Regulation (EU) 2024/1689 covering GPAI systemic risk, open-source GPAI exemptions, authorised representatives, and application dates.',
-      tags: ['eu-ai-act', 'gpai', 'open-source', 'systemic-risk', 'timeline'],
-      sections: [
-        { heading: 'Article 51 — Classification of general-purpose AI models as general-purpose AI models with systemic risk', text: htmlToCleanText(extractDivById(xhtml, 'art_51')) },
-        { heading: 'Article 53 — Obligations for providers of general-purpose AI models', text: htmlToCleanText(extractDivById(xhtml, 'art_53')) },
-        { heading: 'Article 54 — Authorised representatives of providers of general-purpose AI models', text: htmlToCleanText(extractDivById(xhtml, 'art_54')) },
-        { heading: 'Article 113 — Entry into force and application', text: htmlToCleanText(extractDivById(xhtml, 'art_113')) },
-      ],
-    },
-    {
-      slug: 'eu-ai-act-oss-recitals',
-      title: 'Regulation (EU) 2024/1689 — Recitals 89, 102, 103, 104 and 112 (Free and Open-Source Software)',
-      description: 'Official recitals of Regulation (EU) 2024/1689 defining free and open-source software, monetization boundaries, open-weight transparency, and GPAI systemic risk.',
-      tags: ['eu-ai-act', 'recitals', 'open-source', 'monetization', 'gpai'],
-      sections: [
-        { heading: 'Recital 89', text: htmlToCleanText(extractDivById(xhtml, 'rct_89')) },
-        { heading: 'Recital 102', text: htmlToCleanText(extractDivById(xhtml, 'rct_102')) },
-        { heading: 'Recital 103', text: htmlToCleanText(extractDivById(xhtml, 'rct_103')) },
-        { heading: 'Recital 104', text: htmlToCleanText(extractDivById(xhtml, 'rct_104')) },
-        { heading: 'Recital 112', text: htmlToCleanText(extractDivById(xhtml, 'rct_112')) },
-      ],
-    },
-  ];
-
   const written = [];
-  for (const doc of docs) {
-    const outPath = path.join(REFS_DIR, `${doc.slug}.md`);
-    const content = buildReferenceDoc({ ...doc, nowIso, lastModified });
-    fs.writeFileSync(outPath, content, 'utf8');
-    written.push({ file: outPath, bytes: Buffer.byteLength(content, 'utf8') });
+  for (const spec of REFERENCE_SPECS) {
+    const sections = spec.ids.map((id) => htmlToMarkdown(extractDivById(xhtml, id)));
+    const combined = truncateAtParagraphBoundary(sections.join('\n\n---\n\n'), spec.maxChars);
+    const md = [
+      '---',
+      'type: Reference',
+      `title: "${spec.title.replace(/"/g, '\\"')}"`,
+      `description: "${spec.description.replace(/"/g, '\\"')}"`,
+      `tags: [${spec.tags.join(', ')}]`,
+      'status: stable',
+      'x-okstudio-license: "EU Publications Office Reuse Decision 2011/833/EU"',
+      'generated:',
+      `  by: "${PRODUCER}"`,
+      `  at: "${nowIso}"`,
+      'verified:',
+      `  - by: "${PRODUCER}"`,
+      `    at: "${nowIso}"`,
+      `stale_after: "${staleAfter}"`,
+      'sources:',
+      `  - id: ${spec.sourceId}`,
+      `    resource: "${CELEX_URL}#${spec.ids[0]}"`,
+      `    title: "Regulation (EU) 2024/1689 (EU AI Act) — EU Publications Office CELLAR Official Journal XHTML (${spec.ids.join(', ')})"`,
+      '    mime_type: "application/xhtml+xml"',
+      `    retrieved_at: "${nowIso}"`,
+      `    last_modified: "${lastModified}"`,
+      '---',
+      '',
+      `# ${spec.title}`,
+      '',
+      `Source: Regulation (EU) 2024/1689 of the European Parliament and of the Council of 13 June 2024 (CELEX \`32024R1689\`), retrieved keyless from the EU Publications Office CELLAR repository[^${spec.sourceId}].`,
+      '',
+      '## Authoritative Content',
+      '',
+      combined,
+      '',
+      `[^${spec.sourceId}]: Regulation (EU) 2024/1689 (EU AI Act) — EU Publications Office CELLAR Official Journal XHTML (${spec.ids.join(', ')})`,
+      '',
+    ].join('\n');
+
+    const outPath = path.join(REFS_DIR, `${spec.slug}.md`);
+    fs.writeFileSync(outPath, md, 'utf8');
+    written.push({ slug: spec.slug, bytes: Buffer.byteLength(md, 'utf8') });
   }
   return written;
 }
@@ -196,14 +218,14 @@ async function syncAll() {
 async function handleToolCall(name) {
   if (name === 'sync_eu_ai_act_oss_references') {
     const written = await syncAll();
-    return JSON.stringify({ ok: true, written }, null, 2);
+    return JSON.stringify({ status: 'ok', written }, null, 2);
   }
   throw new Error(`Unknown tool: ${name}`);
 }
 
 if (process.argv.includes('--sync')) {
   const written = await syncAll();
-  console.log(JSON.stringify({ ok: true, written }, null, 2));
+  console.log(JSON.stringify({ status: 'ok', written }, null, 2));
   process.exit(0);
 }
 
@@ -262,13 +284,19 @@ process.stdin.on('data', (chunk) => {
       if (rawBuffer.length < total) break;
       const body = rawBuffer.subarray(hdrEnd + 4, total).toString('utf8');
       rawBuffer = rawBuffer.subarray(total);
-      try { void dispatchRpc(JSON.parse(body)); } catch {}
+      try {
+        void dispatchRpc(JSON.parse(body));
+      } catch {}
     } else {
       const nl = rawBuffer.indexOf('\n');
       if (nl === -1) break;
       const line = rawBuffer.subarray(0, nl).toString('utf8').trim();
       rawBuffer = rawBuffer.subarray(nl + 1);
-      if (line) { try { void dispatchRpc(JSON.parse(line)); } catch {} }
+      if (line) {
+        try {
+          void dispatchRpc(JSON.parse(line));
+        } catch {}
+      }
     }
   }
 });

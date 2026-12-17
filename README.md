@@ -5,7 +5,7 @@
 > - **🕸️ OKF v0.3 Compounding Provenance Graph:** [https://catopaus.github.io/eu-ai-act-oss-guide/viz.html](https://catopaus.github.io/eu-ai-act-oss-guide/viz.html)
 > - **🧬 Built Autonomously With:** [`CatoPaus/open-knowledge-studio`](https://github.com/CatoPaus/open-knowledge-studio) (`ICM` · `OKF v0.3` · `A2UI v1.0` · `gemini-decision-2` · `0` runtime npm dependencies)
 
-Autonomous **OKF v0.3 + A2UI v1.0** legal-engineering compliance studio for **Open-Source Software (`Art. 2(12)`)**, **Value-Chain Carve-Outs (`Art. 25(4)`)**, and **Open-Weight GPAI Models (`Arts. 51–55`)** under **Regulation (EU) 2024/1689**, European Commission GPAI Guidelines, and **`OSAID 1.0`**. Grounded in **18 live-verified primary EU & OSI sources** + **4 EU Publications Office CELLAR Open-Data `type: Reference` concepts** (`x-okstudio-*` SHA-256 provenance) with **6 text-free `16:9` `1K` illustrations**, **15.2 minutes of dual-voice (`en-US`) studio narration** (`gemini-decision-2` Audio QA verified), **6 decision-tree Mermaid flowcharts**, and **in-Studio `48 KB` ISO 32000-1 PDF verification**.
+Autonomous **OKF v0.3 + A2UI v1.0** legal-engineering compliance studio for **Open-Source Software (`Art. 2(12)`)**, **Value-Chain Carve-Outs (`Art. 25(4)`)**, and **Open-Weight GPAI Models (`Arts. 51–55`)** under **Regulation (EU) 2024/1689**, European Commission GPAI Guidelines, and **`OSAID 1.0`**.
 
 ---
 ## Underlying Engine — Open Knowledge Studio (`ICM` · `OKF v0.3` · `A2UI v1.0`)

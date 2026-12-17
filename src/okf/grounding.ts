@@ -2,7 +2,7 @@ import * as path from 'path';
 
 import { DEFAULT_GEMINI_DEEP_MODEL } from '../interactions/index.js';
 import { decodeHtmlEntities, normalizeIsoTimestamp, parseValidIsoTimestamp } from './timestamps.js';
-import { type OKFActorEvent, type OKFDocument, type OKFFrontmatter, type OKFSource, type OkfAdjudicationItem, type OkfAdjudicationOption, normalizeOkfActor, normalizeOkfTags, parseOkfDocument, sanitizeDominantScriptBpeOutliers, serializeOkfDocument, stripFootnoteFromMarkdownFence, transliterateNordicAscii, truncateSlugAtWordBoundary, withProtectedMarkdownFences } from './document.js';
+import { type OKFActorEvent, type OKFDocument, type OKFFrontmatter, type OKFSource, type OkfAdjudicationItem, type OkfAdjudicationOption, normalizeOkfActor, normalizeOkfTags, parseOkfDocument, sanitizeDominantScriptBpeOutliers, serializeOkfDocument, stripFootnoteFromMarkdownFence, transliterateNordicAscii, truncateSlugAtWordBoundary, unwrapFencedOkfFrontmatter, withProtectedMarkdownFences } from './document.js';
 import { type CleanGroundingOptions, collectExistingBundleSources, enrichBareDomainSourceTitle, extractSourceMatchTokens, findTrailingRelatedConceptsHeadingIndex, generateSourceSlugId, getCanonicalSourceDedupeKeys, healOrphanOkfFootnotes, inferSourceMimeTypeFromUrl, inspectSourceDomainProvenance, isAutoDomainSlugTitle, isBareDomainTitle, isInternalConceptLinkBullet, isLowSignalGroundingUrl, isMultiRecordArchiveUrl, isVertexRedirectUrl, matchOrphanFootnoteToSource, normalizeHttpMimeType, normalizeSourceMatchKey, removeSpecificFootnotePreservingBoundary, resolveRedirect, shouldUpgradeSourceTitle, stripTrailingEmptyCitationSection, stripTrailingPortalViewChrome } from './provenance.js';
 
 export interface CurateOkfSourcesOptions {
@@ -378,6 +378,41 @@ export function curateOkfSources(
       return f;
     }
   );
+
+  // Also strip un-replaced rejected [^id] footnotes and option.sourceIds from frontmatter x-okstudio-adjudications
+  if (normalizedRejectIds.length > 0 && Array.isArray(doc.frontmatter['x-okstudio-adjudications'])) {
+    for (const adj of doc.frontmatter['x-okstudio-adjudications'] as Array<Record<string, any>>) {
+      if (!adj || typeof adj !== 'object') continue;
+      for (const field of ['summary', 'note', 'selected'] as const) {
+        if (typeof adj[field] === 'string') {
+          let val = adj[field];
+          for (const rejId of normalizedRejectIds) {
+            val = removeSpecificFootnotePreservingBoundary(val, rejId);
+          }
+          adj[field] = val
+            .replace(/(?<=[\p{L}\p{N})*_`”"»'])[ \t]+(\[\^[A-Za-z0-9_\-]+\])/gu, '$1')
+            .replace(/(?<=[\p{L}\p{N})*_`\]”"»'])[ \t]+([.,;!?]|:(?!-))/gu, '$1')
+            .replace(/(?<=\S)[ \t]{2,}/g, ' ')
+            .trim();
+        }
+      }
+      if (Array.isArray(adj.options)) {
+        for (const opt of adj.options) {
+          if (!opt || typeof opt !== 'object') continue;
+          if (typeof opt.label === 'string') {
+            let lbl = opt.label;
+            for (const rejId of normalizedRejectIds) {
+              lbl = removeSpecificFootnotePreservingBoundary(lbl, rejId);
+            }
+            opt.label = lbl.replace(/(?<=\S)[ \t]{2,}/g, ' ').trim();
+          }
+          if (Array.isArray(opt.sourceIds)) {
+            opt.sourceIds = opt.sourceIds.filter((sid: string) => !rejectSet.has(sid));
+          }
+        }
+      }
+    }
+  }
 
   // Ensure any newly added sources that weren't already cited inline (e.g. via `replaceSourceMap`) are weaved for 3-way parity
   if (addedSources.length > 0 || existingMatchIdsToWeave.length > 0) {
@@ -1192,9 +1227,11 @@ export async function cleanGroundingLinks(
     return entry;
   };
 
-  // Check if raw text already begins with YAML frontmatter so we don't weave inline footnotes inside frontmatter
+  // Check if raw text already begins with YAML frontmatter (bare `---` or ` ```yaml ... ``` `) so we don't weave inline footnotes inside frontmatter
   let frontmatterEndByteOffset = 0;
-  const fmMatch = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
+  const fmMatch =
+    text.match(/^(?:\uFEFF)?---\r?\n([\s\S]*?)\r?\n---\r?\n/) ||
+    text.match(/^(?:\uFEFF)?\s*```(?:yaml|yml)[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*\r?\n/i);
   if (fmMatch) {
     frontmatterEndByteOffset = Buffer.byteLength(fmMatch[0], 'utf8');
     try {
@@ -1402,10 +1439,8 @@ export async function cleanGroundingLinks(
     }
   }
 
-  // Strip outer ```markdown or ```yaml wrapper if the model accidentally fenced the entire document
-  workingText = workingText
-    .replace(/^```(?:markdown|md|yaml)\r?\n([\s\S]*?)\r?\n```\s*$/i, '$1')
-    .trim();
+  // Unwrap leading ```yaml frontmatter fence or outer ```markdown wrapper without swallowing trailing ```mermaid blocks
+  workingText = unwrapFencedOkfFrontmatter(workingText).trim();
 
   // 3. Parse existing frontmatter + body (if present)
   let parsedDoc: OKFDocument;

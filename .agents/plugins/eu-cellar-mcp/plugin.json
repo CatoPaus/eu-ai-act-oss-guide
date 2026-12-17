@@ -1,8 +1,8 @@
 {
   "name": "eu-cellar-mcp",
-  "displayName": "EU Publications Office CELLAR Open Data MCP",
-  "description": "Zero-dependency keyless Open Data MCP plugin that fetches official EU legislation XHTML from EU Publications Office CELLAR (publications.europa.eu) and distills targeted provisions into OKF v0.3 Reference documents.",
+  "displayName": "EU Publications Office CELLAR Open-Data MCP",
+  "description": "Zero-dependency keyless EU Publications Office CELLAR open-data MCP server and OKF v0.3 Reference sync tool for Regulation (EU) 2024/1689 (EU AI Act, CELEX 32024R1689).",
   "author": "Open Knowledge Studio",
-  "homepage": "https://publications.europa.eu/",
+  "homepage": "https://publications.europa.eu/resource/celex/32024R1689",
   "repository": "https://github.com/CatoPaus/open-knowledge-studio"
 }
