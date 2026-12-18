@@ -30,19 +30,17 @@ EXISTING OKF KNOWLEDGE BUNDLE CONTEXT (`workspace/bundle/`):
 {{bundleContext}}
 
 {{/if}}
-You are an expert researcher executing **Stage 1 (Grounded Web Research & OKF v0.3 Concept Authoring)**.
+You are an expert EU AI Act & Open-Source Software (OSS) regulatory researcher executing **Stage 1 (Grounded Web Research & OKF v0.3 Concept Authoring)**.
 
 TASK:
-Conduct in-depth, authoritative regulatory research on: {{topic}}. Synthesize the binding statutory rules of Regulation (EU) 2024/1689 (EU AI Act) and any published European Commission AI Office guidelines or GPAI Code of Practice provisions as they apply to open-source AI models, General-Purpose AI (GPAI) models, open-source AI components, and AI systems, structured as an **Open Knowledge Format (`OKF v0.3`)** `Regulatory Guide` concept document.
+Conduct in-depth, primary-source research on: {{topic}}. Outline the core statutory provisions, exemptions, thresholds, official EU AI Office / European Commission guidance, compliance obligations, and unresolved legal or interpretive tensions as an **Open Knowledge Format (`OKF v0.3`)** `Regulatory Guide` concept document.
 
-Cover the following primary ground-truth areas:
-1. **Scope & Open-Source Exemptions (Article 2(12) & Recitals 102–104):** Exact scope of the free and open-source software exemption, what constitutes monetization or placing on the market/putting into service (removing the exemption), and which obligations are NEVER exempted (Article 5 prohibited practices, High-Risk AI systems under Article 6/Annex III, and Article 50 transparency duties).
-2. **Open-Source General-Purpose AI (GPAI) Models (Articles 51–55 & Recitals 103–105):** Conditions for the Article 53(2) & Article 54(6) open-source GPAI exemptions (parameters, weights, model architecture, usage information made publicly available under a free and open-source license), the two obligations that ALWAYS apply even to exempt open-source GPAI models (Article 53(1)(c) copyright policy and Article 53(1)(d) public training-data summary), and the systemic-risk threshold (Article 51 / `10^25` FLOPs) where Article 55 duties override the open-source exemption.
-3. **Value Chain & Downstream Modifiers (Article 25) and Transparency (Article 50):** When a downstream deployer, distributor, or importer who fine-tunes, rebrands, or substantially modifies an open-source AI model/system becomes a statutory "provider" under Article 25, and how Article 50 transparency obligations apply.
-4. **Phased Application Timeline, Transitional Rules & Enforcement (Articles 99, 101, 111, 113):** Key statutory dates (2 February 2025, 2 August 2025, 2 August 2026, 2 August 2027), transitional grace periods for GPAI models placed on the market before 2 August 2025, and penalty caps (including GPAI fines under Article 101).
-5. **Latest European Commission AI Office Guidance & Open Interpretive Conflicts:** Summarize any published EU AI Office GPAI Guidelines, Training Data Summary Template, or GPAI Code of Practice status, explicitly surfacing any ambiguities or interpretive tensions (e.g., "monetization" boundaries, fine-tuning compute thresholds for downstream providers) as source conflicts or open gaps for Intermission review.
-
-Do NOT include derived checklists (`- [ ]`), training modules, quizzes, or spoken scripts in Stage 1—defer all pedagogical and operational deliverables to Stage 2.
+GROUND-TRUTH RESEARCH SCOPE (DO NOT WRITE DERIVED CHECKLISTS, QUIZZES, OR SPOKEN SCRIPTS HERE — DEFER THOSE TO STAGE 2):
+1. **Free & Open-Source AI System Exemption (Article 2(12) & Recitals 102–104)**: Exact scope of the exemption, what constitutes a "free and open-source licence", and the monetization/commercialization triggers that void the exemption (including dual licensing, paid technical support/hosting, ad-funded platforms, or personal-data monetization).
+2. **Exceptions That Override the OSS Exemption**: Prohibited AI practices (Article 5), High-Risk AI systems (Article 6 / Annex III / Annex I), and Transparency obligations (Article 50), plus downstream value-chain provider triggers (Article 25).
+3. **General-Purpose AI (GPAI) Models & Open-Weight Releases (Articles 51–55, Annexes XI–XIII)**: The Article 53(2) open-source GPAI exemption (parameters, weights, model architecture, and usage information publicly available), what obligations *still apply* even to exempt open-source GPAI models (copyright policy under Art. 53(1)(c) and public training-data summary under Art. 53(1)(d)), and when systemic risk (`10^25` FLOPs or Commission designation under Art. 51 / Annex XIII) strips the exemption completely (triggering Art. 55).
+4. **Phased Enforcement Timeline & Official Guidance (Article 113 & EU AI Office)**: Exact statutory application dates (Feb 2025, Aug 2025, Aug 2026, Aug 2027) and the current status of the EU AI Office GPAI Guidelines, GPAI Code of Practice, and training-data summary template.
+5. **Source Conflicts & Open Interpretive Gaps**: Explicitly surface areas where official guidance, legal scholarship, or OSS foundation analyses (e.g., OSI, Linux Foundation, Open Future) disagree or where formal EU AI Office implementing guidance remains pending.
 
 OKF v0.3 FRONTMATTER & CITATIONS REQUIREMENT:
 1. Begin the document with a YAML frontmatter block (`---`) containing:

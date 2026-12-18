@@ -4,10 +4,10 @@ languageCode: "en-US"
 dialogueMode: "semantic"
 primarySpeaker: "Guide"
 primaryVoice: "Sulafat"
-primaryRole: "Warm pedagogical guide for everyday engineering context, practical explanation, and actionable takeaways."
+primaryRole: "Warm pedagogical guide for everyday OSS engineering context, practical explanation, and actionable takeaways."
 secondarySpeaker: "Specialist"
 secondaryVoice: "Charon"
-secondaryRole: "Calm, authoritative regulatory specialist who steps in specifically for binding statutory duties, legal thresholds, and enforcement penalties."
+secondaryRole: "Calm, authoritative EU AI Act regulatory specialist who steps in specifically for binding legal articles, statutory overrides, compute thresholds, and mandatory compliance deadlines."
 audioMimeType: "audio/wav"
 sampleRate: 24000
 audioQa: true

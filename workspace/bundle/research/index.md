@@ -1,3 +1,3 @@
 # Regulatory Guide
 
-* [EU AI Act (Regulation (EU) 2024/1689) Open-Source AI Compliance Guide: Scope, Exemptions, GPAI Obligations, Value Chain & Enforcement](eu-ai-act-regulation-eu-2024-1689-open-source.md) - Authoritative statutory and regulatory compliance analysis of Regulation (EU) 2024/1689 (as amended in July 2026) and European Commission AI Office guidance governing free and open-source AI systems, General-Purpose AI (GPAI) models, open-source components, value-chain modifiers, and enforcement.
+* [EU AI Act (Regulation (EU) 2024/1689) Compliance Guide for Open-Source Software (OSS) AI Systems and Open-Weight GPAI Models](eu-ai-act-regulation-eu-2024-1689-compliance.md) - Statutory and regulatory analysis of Regulation (EU) 2024/1689 (as amended by Regulation (EU) 2026/1744) governing free and open-source AI systems, open-weight general-purpose AI models, value-chain provider triggers, phased enforcement deadlines, and unresolved legal tensions.

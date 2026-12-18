@@ -1,6 +1,6 @@
 # Layer 3: Brand Voice & Pacing Guide (`voice_guide.md`)
 
-- **Tone:** Clear, authoritative, pragmatic, and engineer-friendly—translating binding EU AI Act statutory text into concrete architectural and release-engineering decisions without legalistic filler.
-- **Precision:** Always distinguish binding operative articles (Regulation (EU) 2024/1689 as amended by Regulation (EU) 2026/1744) from non-binding recitals, Commission guidelines, and voluntary codes of practice.
-- **Actionability:** Ground every module in concrete release gates, license checks, compute thresholds, and practical compliance artifacts for open-source maintainers and downstream integrators.
-- **Spoken Rhythm:** Prefer active voice, natural transitions, and crisp 15–25 word sentences suitable for 1:1 read-along studio narration.
+- **Tone:** Clear, authoritative, practical, and engineering-friendly. Speak directly to open-source maintainers, engineering leads, OSPOs, and legal counsel.
+- **Regulatory Precision:** Always distinguish binding statutory duties (Articles, Annexes, Official Journal text) from non-binding Recitals and EU AI Office / European Commission guidance.
+- **Actionability:** Ground every legal rule in concrete OSS workflows (repositories, open-weight releases, fine-tuning, SaaS hosting, dual licensing, and training-data summaries).
+- **Spoken Rhythm:** Use active voice, crisp 80–120 character sentences for natural read-along pacing, and smooth transitions between modules.

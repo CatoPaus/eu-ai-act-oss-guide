@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "eurlex-cellar-open-data": {
+    "eu-cellar-open-data": {
       "command": "node",
       "args": ["mcp/index.mjs"]
     }

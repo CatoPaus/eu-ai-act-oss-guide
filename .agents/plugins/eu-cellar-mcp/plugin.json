@@ -1,0 +1,8 @@
+{
+  "name": "eu-cellar-mcp",
+  "displayName": "EU Publications Office CELLAR Open Data",
+  "description": "Keyless EU Publications Office CELLAR connector for Regulation (EU) 2024/1689 (EU AI Act) XHTML/Formex official text.",
+  "author": "Open Knowledge Studio",
+  "homepage": "https://publications.europa.eu/",
+  "repository": "https://github.com/CatoPaus/open-knowledge-studio"
+}
