@@ -1,0 +1,24 @@
+# EU AI Act Compliance Guide for Open-Source AI Developers and Maintainers
+
+> Primary-authority regulatory analysis of Regulation (EU) 2024/1689 (as amended through July 2026) governing open-source AI systems, general-purpose AI models, monetization boundaries, value-chain fine-tuning duties, enforcement timelines, and administrative penalties. (Open Knowledge Format OKF v0.3 — 5 concepts, 1 human-reviewed, 4 machine-confirmed).
+
+This portable OKF v0.3 knowledge bundle consists of plain UTF-8 Markdown files with YAML 1.2 frontmatter recording primary-source URIs (`sources[]`), timestamps (`generated.at`, `verified[].at`, `retrieved_at`, `last_modified`, `stale_after`), current-only `trust_tier` status, and inline `[^id]` citations.
+
+## Verified Knowledge Concepts
+
+- [EU AI Act Compliance Guide for Open-Source AI Developers and Maintainers](research/eu-ai-act-compliance-guide-for-open-source.md): [Regulatory Guide · human-reviewed · 26 sources] Primary-authority regulatory analysis of Regulation (EU) 2024/1689 (as amended through July 2026) governing open-source AI systems, general-purpose AI models, monetization boundaries, value-chain fine-tuning duties, enforcement timelines, and administrative penalties.
+
+## Primary Open-Data & Grounded References
+
+- [Regulation (EU) 2024/1689 — General-Purpose AI Models & Open-Source Rules (Articles 51, 53, 54, 55)](references/eu-ai-act-gpai-open-source.md): [Reference · machine-confirmed · 1 source] Official EU AI Act statutory text governing general-purpose AI (GPAI) model obligations, the Article 53(2) open-source GPAI exemption, copyright and training-data summary duties, and Article 55 systemic-risk obligations.
+- [Regulation (EU) 2024/1689 — Scope, Open-Source Exemptions & Value Chain (Articles 2, 25; Recitals 102–105)](references/eu-ai-act-oss-scope-and-exemptions.md): [Reference · machine-confirmed · 1 source] Official EU AI Act statutory text covering scope, the Article 2(12) open-source AI exemption, Article 25 value-chain responsibilities, and Recitals 102–105 on open-source AI licensing and monetization.
+- [Regulation (EU) 2024/1689 — Prohibited Practices, High-Risk Classification & Transparency (Articles 5, 6, 50)](references/eu-ai-act-prohibited-and-high-risk.md): [Reference · machine-confirmed · 1 source] Official EU AI Act statutory text defining prohibited AI practices (Article 5), high-risk AI system classification (Article 6), and transparency obligations (Article 50), which override the Article 2(12) open-source exemption.
+- [Regulation (EU) 2024/1689 — Penalties, GPAI Fines & Application Timeline (Articles 99, 101, 113)](references/eu-ai-act-timeline-and-penalties.md): [Reference · machine-confirmed · 1 source] Official EU AI Act statutory text covering administrative fines (Articles 99 and 101) and the phased entry-into-force and application schedule (Article 113).
+
+## Optional
+
+- [Bundle Directory Index](index.md): Official OKF v0.3 progressive-disclosure root index (`okf_version: "0.3"`).
+- [Agent Context & Consumer Rules](CONTEXT.md): ICM progressive-disclosure routing table and OKF v0.3 trust/freshness rules.
+- [Directory Update Log](log.md): Chronological OKF v0.3 bundle audit history.
+- [Interactive A2UI v1.0 Studio](a2ui.html): Self-contained offline multimodal knowledge studio.
+- [OKF Knowledge Graph](viz.html): Self-contained offline Cytoscape.js provenance graph.
